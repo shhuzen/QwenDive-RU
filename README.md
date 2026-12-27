@@ -7,6 +7,8 @@
   <a href="README_zh.md"><img src="assets/lang-zh.svg" height="24" alt="简体中文"></a>
 </p>
 
+> **Русская версия** — QwenDive полностью русифицирован: интерфейс, понимание русской речи, русские ответы модели и голосовой движок **GigaAM v4** (121–188 мс). Язык переключается в трее (RU/ZH). Подробности: [CHANGELOG-RU.md](CHANGELOG-RU.md).
+
 **QwenDive is a Windows copilot you can interrupt.** Press `Alt+D`, circle a button, and ask what it does. QwenDive shows an explanation beside it. While a task runs, you can correct the target, say stop, or queue the next step.
 
 | Advantage | How it works |
