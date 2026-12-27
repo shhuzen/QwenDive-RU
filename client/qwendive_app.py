@@ -71,6 +71,14 @@ if sys.stdout is None or sys.stderr is None:
     except Exception:
         pass
 
+# RU/ZH text in a `print` must never raise (cp1252 pipe would kill a Qt slot).
+for _stream in (sys.stdout, sys.stderr):
+    if _stream is not None:
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
+
 from gestures import GESTURES, MAX_BATCH_MS, MAX_COORD, Gestures, duration_ms
 from edge_audio import LocalSenseVoiceEngine, LocalSileroVAD, create_edge_asr_engine
 from local_shortcuts import launch_known_app, launch_local_app, prewarm_app_catalog, try_execute_local_shortcut, parse_open_request

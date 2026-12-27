@@ -19,6 +19,7 @@ import json
 import os
 import re
 import struct
+import sys
 import time
 import uuid
 import zlib
@@ -61,6 +62,14 @@ from PIL import Image
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+
+# Never let a `print` with RU/ZH text kill a WS handler when stdout is a
+# cp1252 pipe/log (UnicodeEncodeError -> socket drop -> client reconnect loop).
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError, OSError):
+        pass
 
 if __package__:
     from .desktop_policy import (DesktopScope, Reobserve, bind_actions, local_step,
