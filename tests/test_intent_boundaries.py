@@ -6,6 +6,11 @@ import sys
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
+# These tests check the upstream full-duplex semantics (actuator + qa in
+# parallel). Production on a single-slot local model runs QWENDIVE_MAX_LANES=1;
+# pin 2 here so the .env value cannot shrink the lane manager under test.
+os.environ.setdefault("QWENDIVE_MAX_LANES", "2")
+
 from client.feedback import feedback_signal, command_after_feedback
 from client.stop_intent import is_stop_intent
 from server.approval import voice_decision

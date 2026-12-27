@@ -32,7 +32,7 @@ else:
     from utterance import parse_request
 
 
-MIN_LANES = 2
+MIN_LANES = 1  # single-slot local models (llama.cpp behind a 1-client gate) serialize best with 1 lane
 MAX_LANES = 8
 DEFAULT_LANES = 8  # Auto-scale dynamically on demand up to 8 concurrent lanes!
 
