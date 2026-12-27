@@ -1,4 +1,6 @@
 """Feedback uses only local enum signals. Tests never record user data."""
+import os
+os.environ.setdefault("QWENDIVE_LANG", "zh")  # these tests assert the Chinese source labels
 import tempfile
 import unittest
 from pathlib import Path

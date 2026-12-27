@@ -53,6 +53,9 @@ HALLUCINATION_PHRASES = (
 WAKE_WORDS = (
     "qwendive", "qwen dive", "千跃", "问跃", "天问", "skydive", "sky dive",
     "小云", "助手", "小助手", "电脑助手", "人工智能", "ai助手", "hey qwendive", "hey skydive",
+    # Russian wake words (GigaAM v4 output forms)
+    "квендайв", "квен дайв", "кьюэндайв", "кьюэн дайв", "куэндайв", "квендайф",
+    "скайдайв", "скай дайв", "скайдив", "ассистент", "помощник", "квен,", "квен!",
 )
 
 # Unambiguous filler / backchannel / human-only chatter (zero-cost fast reject unless awaiting approval!)
@@ -61,11 +64,33 @@ PURE_FILLER_EXACT = {
     "嘿", "喂", "卧槽", "我去", "好吧", "好的", "行", "行吧", "对", "对对", "对对对", "是", "是的", "不是",
     "没事", "没关系", "算了", "知道", "知道了", "明白", "了解了", "可以", "拜拜", "再见", "晚安",
     "ok", "okay", "yeah", "yes", "no", "hmm", "uh", "um", "oh", "ah", "wow", "haha",
+    # Russian fillers / backchannel (compared after punctuation+space stripping, so keep single words)
+    "да", "нет", "ну", "ага", "угу", "хм", "мм", "ммм", "эм", "э", "ээ", "эээ", "ой", "ай", "ах", "ох",
+    "ладно", "хорошо", "ок", "окей", "понял", "поняла", "ясно", "понятно", "спасибо", "пока",
+    "неважно", "ничего", "точно", "верно", "конечно", "бывает", "привет", "здравствуй", "здравствуйте",
+    "данет", "нуладно", "нувот", "всё", "все", "хорошо", "отлично", "супер",
 }
 
 BYSTANDER_PATTERNS = (
     "喂你好", "请问哪位", "你先忙", "回头联系", "一会儿见", "等会儿见", "去吃饭", "中午吃啥", "晚上吃啥",
     "拿外卖", "下楼拿", "过来一下", "你过来看", "你觉得呢", "你说的对", "笑死我了", "真搞笑",
+    # Russian bystander lines (checked against punctuation-free, space-free text)
+    "какдела", "чтоделаешь", "чтонового", "довстречи", "дозавтра", "увидимся", "давайпока",
+    "приятногоаппетита", "чтоприготовить", "чтопоесть", "пойдёместь", "пойдеместь",
+)
+
+# Russian direct-command hints (compact, matched after space/punctuation stripping)
+DIRECT_INTENT_HINTS_RU = (
+    "открой", "откройте", "закрой", "закройте", "нажми", "нажмите", "введи", "введите", "напиши",
+    "напечатай", "найди", "поищи", "погугли", "объясни", "покажи", "сделай", "помоги", "подскажи",
+    "перейди", "поставь", "включи", "выключи", "переключи", "удали", "скопируй", "вставь", "сохрани",
+    "увеличь", "уменьши", "прокрути", "пролистай", "верни", "сбрось", "перезапусти", "отправь",
+    "создай", "исправь", "переделай", "прочитай", "посмотри", "глянь", "проверь", "запомни", "напомни",
+    "расскажи", "определи", "переведи", "посчитай", "настрой", "запусти", "вызови", "позвони",
+    "чтоэто", "чтотут", "чтотам", "какэто", "почему", "какимобразом", "сколько", "где", "зачем",
+    "неправильно", "нетак", "неверно", "неправильно", "ошибка", "переделай", "не то", "нетуда",
+    "нета", "нетот", "неработает", "неполучилось", "опятьне", "почемуне", "бесполезн", "тупишь",
+    "медленно", "тычто", "чтото", "сноване",
 )
 
 CALL_APP_KEYWORDS = (
@@ -142,7 +167,7 @@ def fast_addressee_screen(
 
     # Smart mode fast-PASS (prevents frustrating false ignores on real commands, complaints, & homophone fixes!):
     if not in_call:
-        if any(h in cleaned for h in DIRECT_INTENT_HINTS):
+        if any(h in cleaned for h in DIRECT_INTENT_HINTS) or any(h in cleaned for h in DIRECT_INTENT_HINTS_RU):
             return "pass", "明确指令/纠错"
         # Active 15-second follow-up by confirmed owner (e.g. spelling out "盒子的盒、桥梁的桥" right after a search!)
         if in_followup and voiceprint_zone in ("owner", "learning", "uncalibrated", "disabled", "short"):

@@ -1,6 +1,8 @@
 """Tests for Windows UIPI privilege-boundary detection and frame-safe physical clicks."""
 from __future__ import annotations
 
+import os
+os.environ.setdefault("QWENDIVE_LANG", "zh")  # error text asserted below is the Chinese source string
 import sys
 import threading
 import unittest

@@ -15,6 +15,11 @@ import time
 import uuid
 from typing import Callable
 
+if __package__:
+    from .i18n import tr  # noqa: E402
+else:
+    from i18n import tr  # noqa: E402
+
 class BackgroundSubtaskRunner:
     def __init__(self, on_done_cb: Callable[[str, str, bool, str], None]):
         """`on_done_cb(task_id, title, ok, summary_text)` called when background task finishes."""
@@ -53,20 +58,20 @@ class BackgroundSubtaskRunner:
             except subprocess.TimeoutExpired:
                 proc.kill()
                 out, err = proc.communicate()
-                self._on_done(task_id, title, False, f"后台任务超时({timeout_s}s)")
+                self._on_done(task_id, title, False, f"{tr('后台任务超时(')}{timeout_s}s)")
                 return
             finally:
                 with self._lock:
                     self._active.pop(task_id, None)
 
             dt_ms = (time.perf_counter() - t0) * 1000.0
-            combined = (out.strip() or err.strip() or "(无输出)")
+            combined = (out.strip() or err.strip() or tr('(无输出)'))
             lines = [ln for ln in combined.splitlines() if ln.strip()]
             preview = "\n".join(lines[:10])[:600]
             ok = proc.returncode == 0
             self._on_done(task_id, title, ok, f"[{dt_ms:.0f}ms rc={proc.returncode}]\n{preview}")
         except Exception as e:
-            self._on_done(task_id, title, False, f"后台任务异常: {e}")
+            self._on_done(task_id, title, False, f"{tr('后台任务异常: ')}{e}")
 
     def cancel_all(self) -> None:
         with self._lock:

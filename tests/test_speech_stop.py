@@ -1,4 +1,6 @@
 """Stop/restart races with fake audio, desktop and gateway only."""
+import os
+os.environ.setdefault("QWENDIVE_LANG", "zh")  # transcript fixtures below use Chinese source strings
 import asyncio
 import json
 import sys
@@ -14,7 +16,7 @@ class SpeechStopTests(unittest.TestCase):
         self.app = app
         mocks = patch.multiple(
             app, **{name: Mock() for name in (
-                "LocalMemoryStore", "FeedbackStore", "LocalSenseVoiceEngine", "LocalSileroVAD",
+                "LocalMemoryStore", "FeedbackStore", "LocalSenseVoiceEngine", "create_edge_asr_engine", "LocalSileroVAD",
                 "InstantWindowsSpeaker", "BackgroundSubtaskRunner", "prewarm_app_catalog",
                 "get_window_context", "try_execute_local_shortcut", "execute_action_batch",
                 "user32", "_send_vk",

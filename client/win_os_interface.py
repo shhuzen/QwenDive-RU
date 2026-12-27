@@ -15,6 +15,11 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+if __package__:
+    from .i18n import tr  # noqa: E402
+else:
+    from i18n import tr  # noqa: E402
+
 # Official Windows 10/11 ms-settings: URI catalog (instant, deterministic navigation).
 SETTINGS_URI_MAP: dict[str, str] = {
     "home": "ms-settings:",
@@ -68,6 +73,71 @@ SETTINGS_URI_MAP: dict[str, str] = {
     "about": "ms-settings:about",
     "关于": "ms-settings:about",
     "系统信息": "ms-settings:about",
+    # --- Russian ---
+    "настройки": "ms-settings:",
+    "параметры": "ms-settings:",
+    "главная": "ms-settings:",
+    "вайфай": "ms-settings:network-wifi",
+    "вай-фай": "ms-settings:network-wifi",
+    "вайфая": "ms-settings:network-wifi",
+    "беспроводнаясеть": "ms-settings:network-wifi",
+    "wi-fi": "ms-settings:network-wifi",
+    "сеть": "ms-settings:network-status",
+    "сети": "ms-settings:network-status",
+    "сетевое": "ms-settings:network-status",
+    "интернет": "ms-settings:network-status",
+    "прокси": "ms-settings:network-proxy",
+    "впн": "ms-settings:network-vpn",
+    "vpn": "ms-settings:network-vpn",
+    "блютуз": "ms-settings:bluetooth",
+    "блюпуп": "ms-settings:bluetooth",
+    "дисплей": "ms-settings:display",
+    "экран": "ms-settings:display",
+    "разрешение": "ms-settings:display",
+    "звук": "ms-settings:sound",
+    "звука": "ms-settings:sound",
+    "аудио": "ms-settings:sound",
+    "громкость": "ms-settings:sound",
+    "динамик": "ms-settings:sound",
+    "микрофон": "ms-settings:privacy-microphone",
+    "приложенияпоумолчанию": "ms-settings:defaultapps",
+    "приложениепоумолчанию": "ms-settings:defaultapps",
+    "приложения": "ms-settings:appsfeatures",
+    "приложение": "ms-settings:appsfeatures",
+    "программы": "ms-settings:appsfeatures",
+    "удалениепрограмм": "ms-settings:appsfeatures",
+    "автозагрузка": "ms-settings:startupapps",
+    "автозапуск": "ms-settings:startupapps",
+    "хранилище": "ms-settings:storagesense",
+    "накопитель": "ms-settings:storagesense",
+    "память": "ms-settings:storagesense",
+    "диск": "ms-settings:storagesense",
+    "обновление": "ms-settings:windowsupdate",
+    "обновления": "ms-settings:windowsupdate",
+    "центробновлений": "ms-settings:windowsupdate",
+    "питание": "ms-settings:powersleep",
+    "электропитание": "ms-settings:powersleep",
+    "энергосбережение": "ms-settings:powersleep",
+    "батарея": "ms-settings:batterysaver",
+    "аккумулятор": "ms-settings:batterysaver",
+    "персонализация": "ms-settings:personalization",
+    "оформление": "ms-settings:personalization",
+    "обои": "ms-settings:personalization-background",
+    "фонрабочегостола": "ms-settings:personalization-background",
+    "время": "ms-settings:dateandtime",
+    "дата": "ms-settings:dateandtime",
+    "датаивремя": "ms-settings:dateandtime",
+    "язык": "ms-settings:regionlanguage",
+    "языки": "ms-settings:regionlanguage",
+    "регион": "ms-settings:regionlanguage",
+    "раскладка": "ms-settings:regionlanguage",
+    "ввод": "ms-settings:typing",
+    "клавиатура": "ms-settings:typing",
+    "конфиденциальность": "ms-settings:privacy",
+    "приватность": "ms-settings:privacy",
+    "осистеме": "ms-settings:about",
+    "сведенияосистеме": "ms-settings:about",
+    "информацияосистеме": "ms-settings:about",
 }
 
 WINDOW_OPS = {
@@ -216,7 +286,7 @@ def execute_window_op(
 ) -> tuple[bool, str]:
     op_k = (op or "").strip().lower()
     if op_k not in WINDOW_OPS:
-        return False, f"不支持的窗口操作: {op}"
+        return False, f"{tr('不支持的窗口操作: ')}{op}"
     if app and focus_window_fn is not None:
         ok_f, desc_f = focus_window_fn(app)
         if not ok_f:
@@ -258,12 +328,12 @@ def execute_browser_op(
 ) -> tuple[bool, str]:
     op_k = (op or "").strip().lower()
     if op_k not in BROWSER_OPS:
-        return False, f"不支持的浏览器操作: {op}"
+        return False, f"{tr('不支持的浏览器操作: ')}{op}"
 
     if op_k == "goto":
         target = (url or query or "").strip()
         if not target:
-            return False, "缺少目标网址"
+            return False, tr('缺少目标网址')
         if target.lower().startswith(("https://", "http://")) and open_url_fn is not None:
             if open_url_fn(target):
                 return True, f"browser:goto:{target[:40]}"
@@ -317,13 +387,13 @@ def execute_system_op(
     """Execute a high-level Windows system primitive. Returns (ok, detail, extra_note)."""
     op_k = (op or "").strip().lower()
     if op_k not in SYSTEM_OPS:
-        return False, f"不支持的系统操作: {op}", ""
+        return False, f"{tr('不支持的系统操作: ')}{op}", ""
     starter = startfile_fn or getattr(os, "startfile", None)
 
     if op_k == "settings":
         uri = resolve_settings_uri(value)
         if starter is None:
-            return False, "当前平台不支持打开 Windows 设置", ""
+            return False, tr('当前平台不支持打开 Windows 设置'), ""
         starter(uri)
         return True, f"system:settings({uri})", ""
 
@@ -331,9 +401,9 @@ def execute_system_op(
         raw_path = (value or "").strip() or os.path.expanduser("~")
         expanded = os.path.expandvars(os.path.expanduser(raw_path))
         if not os.path.exists(expanded):
-            return False, f"路径不存在: {expanded}", ""
+            return False, f"{tr('路径不存在: ')}{expanded}", ""
         if starter is None:
-            return False, "当前平台不支持打开资源管理器", ""
+            return False, tr('当前平台不支持打开资源管理器'), ""
         starter(expanded)
         return True, f"system:explorer({expanded[:48]})", ""
 
@@ -341,7 +411,7 @@ def execute_system_op(
         hotkey_fn(["ctrl", "c"])
         time.sleep(0.08)
         copied = _get_clipboard_text(300)
-        return True, "system:clipboard_copy", f"剪贴板内容: {copied}" if copied else ""
+        return True, "system:clipboard_copy", f"{tr('剪贴板内容: ')}{copied}" if copied else ""
 
     if op_k == "clipboard_paste":
         if value:
@@ -353,11 +423,11 @@ def execute_system_op(
     if op_k == "clipboard_set":
         if _set_clipboard_text(value):
             return True, f"system:clipboard_set({len(value)} chars)", ""
-        return False, "写入剪贴板失败", ""
+        return False, tr('写入剪贴板失败'), ""
 
     if op_k == "clipboard_read":
         txt = _get_clipboard_text(600)
-        return True, f"system:clipboard_read({len(txt)} chars)", f"剪贴板内容: {txt or '(空)'}"
+        return True, f"system:clipboard_read({len(txt)} chars)", f"{tr('剪贴板内容: ')}{txt or tr('(空)')}"
 
     vk_map = {
         "volume_up": _VK_VOLUME_UP,
@@ -375,4 +445,4 @@ def execute_system_op(
             time.sleep(0.02)
         return True, f"system:{op_k}", ""
 
-    return False, f"系统操作未完成: {op_k}", ""
+    return False, f"{tr('系统操作未完成: ')}{op_k}", ""

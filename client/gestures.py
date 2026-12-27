@@ -5,6 +5,11 @@ from collections.abc import Callable, Mapping
 from functools import partial
 from typing import Any
 
+if __package__:
+    from .i18n import tr  # noqa: E402
+else:
+    from i18n import tr  # noqa: E402
+
 MAX_GESTURE_MS = 5000
 MAX_HOLD_S = 6.0
 MAX_DELTA = 5000
@@ -74,18 +79,18 @@ class Gestures:
 
     def check_batch(self) -> None:
         if self.abort.is_set() or self.corner():
-            raise RuntimeError("已急停")
+            raise RuntimeError(tr('已急停'))
         if self.batch_deadline is not None and time.monotonic() >= self.batch_deadline:
-            raise TimeoutError("输入批次超时")
+            raise TimeoutError(tr('输入批次超时'))
 
     def check(self) -> None:
         self.check_batch()
         if self.window is None:
             self.window = self.foreground()
         if not self.window or self.foreground() != self.window:
-            raise RuntimeError("前台窗口已切换，已停止输入")
+            raise RuntimeError(tr('前台窗口已切换，已停止输入'))
         if self.deadline is not None and time.monotonic() >= self.deadline:
-            raise TimeoutError(f"按住时间超过 {MAX_HOLD_S:g} 秒")
+            raise TimeoutError(f"{tr('按住时间超过 ')}{MAX_HOLD_S:g}{tr(' 秒')}")
 
     def pause(self, seconds: float, *, watch_focus: bool = True) -> None:
         end = time.monotonic() + seconds
@@ -115,7 +120,7 @@ class Gestures:
             except Exception as exc:
                 errors.append(str(exc))
         if errors:
-            raise RuntimeError("释放输入失败: " + ", ".join(errors))
+            raise RuntimeError(tr('释放输入失败: ') + ", ".join(errors))
 
     def press(self, token: Token) -> None:
         if token in self.held:

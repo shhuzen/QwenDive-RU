@@ -16,6 +16,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+if __package__:
+    from .i18n import tr  # noqa: E402
+else:
+    from i18n import tr  # noqa: E402
+
 if hasattr(ctypes, "WinDLL"):
     user32 = ctypes.WinDLL("user32")
     user32.GetForegroundWindow.restype = wt.HWND
@@ -30,7 +35,7 @@ CTYPE_SHORT = {
     50000: "Btn", 50002: "Chk", 50003: "Combo", 50004: "Input", 50005: "Link",
     50007: "Item", 50011: "Menu", 50013: "Radio", 50019: "Tab",
 }
-_STALE = "控件缓存已过期，将回退到坐标点击"
+_STALE = tr('控件缓存已过期，将回退到坐标点击')
 _MAX_AGE_S = 30.0
 
 
@@ -230,7 +235,7 @@ def _check_window(control: _Target) -> None:
 
 def _validate_id(target_id: str) -> None:
     if not isinstance(target_id, str) or not re.fullmatch(r"u[0-9a-f]{12}", target_id):
-        raise ValueError("无效的控件 ID，请重新获取前台控件")
+        raise ValueError(tr('无效的控件 ID，请重新获取前台控件'))
 
 
 def verify_uia_focus(target_id: str) -> None:
@@ -238,7 +243,7 @@ def verify_uia_focus(target_id: str) -> None:
     _validate_id(target_id)
     target = _UIA_WORKER.query(lambda ui: ui.resolve(target_id, focused=True))
     if not target or user32.GetForegroundWindow() != target.hwnd:
-        raise RuntimeError("无法确认输入焦点，已停止输入，请重新定位输入框")
+        raise RuntimeError(tr('无法确认输入焦点，已停止输入，请重新定位输入框'))
 
 
 def click_uia_target(

@@ -72,7 +72,7 @@ if sys.stdout is None or sys.stderr is None:
         pass
 
 from gestures import GESTURES, MAX_BATCH_MS, MAX_COORD, Gestures, duration_ms
-from edge_audio import LocalSenseVoiceEngine, LocalSileroVAD
+from edge_audio import LocalSenseVoiceEngine, LocalSileroVAD, create_edge_asr_engine
 from local_shortcuts import launch_known_app, launch_local_app, prewarm_app_catalog, try_execute_local_shortcut, parse_open_request
 from feedback import FeedbackStore, feedback_signal, command_after_feedback
 from feedback_ui import FeedbackDialog
@@ -83,6 +83,11 @@ from uia_inspector import extract_foreground_uia, click_uia_target, verify_uia_f
 from grounding import has_keypad
 from win_ocr import WIN_OCR
 from win_os_interface import execute_browser_op, execute_system_op, execute_window_op
+
+if __package__:
+    from .i18n import LANGS as I18N_LANGS, LANG_LABELS as I18N_LANG_LABELS, get_lang, set_lang, tr  # noqa: E402
+else:
+    from i18n import LANGS as I18N_LANGS, LANG_LABELS as I18N_LANG_LABELS, get_lang, set_lang, tr  # noqa: E402
 
 # ---- 64-Bit Safe Win32 DPI-Aware + Screen Exclusion + Fast BitBlt + Direct Unicode Input ----
 user32 = ctypes.windll.user32
@@ -266,19 +271,41 @@ def focus_open_window(query: str, *, exact: bool = False) -> tuple[bool, str]:
     """Bring ANY already-open/minimized Windows desktop app to foreground in ~5 ms by process name OR title!"""
     q = (query or "").strip().lower()
     if not q:
-        return False, "пустое имя окна"
+        return False, tr("窗口名为空")
     # Normalize common aliases / ASR spellings
     q_norm = re.sub(r"[\s\-_\.]+", "", q)
     alias_map = {
         "antigravity": ("antigravity",),
         "安gravity": ("antigravity",),
+        "антигравити": ("antigravity",),
+        "antigravity": ("antigravity",),
         "edge": ("msedge", "edge"),
+        "эдж": ("msedge", "edge"),
+        "мсэдж": ("msedge", "edge"),
         "浏览器": ("msedge", "chrome"),
+        "браузер": ("msedge", "chrome"),
         "chrome": ("chrome",),
+        "хром": ("chrome",),
+        "гуглхром": ("chrome",),
         "vscode": ("code", "visual studio code"),
+        "вскод": ("code", "visual studio code"),
         "记事本": ("notepad",),
+        "блокнот": ("notepad",),
         "计算器": ("calculator", "calc"),
+        "калькулятор": ("calculator", "calc"),
         "微信": ("wechat", "weixin"),
+        "терминал": ("windowsterminal", "powershell", "cmd"),
+        "команднаястрока": ("cmd", "powershell", "windowsterminal"),
+        "повершелл": ("powershell", "windowsterminal"),
+        "powershell": ("powershell", "windowsterminal"),
+        "проводник": ("explorer",),
+        "проводникфайлов": ("explorer",),
+        "настройки": ("systemsettings", "settings"),
+        "параметры": ("systemsettings", "settings"),
+        "телеграм": ("telegram",),
+        "телеграмм": ("telegram",),
+        "телега": ("telegram",),
+        "диспетчерзадач": ("taskmgr",),
         "终端": ("windowsterminal", "powershell", "cmd"),
     }
     needles = alias_map.get(q_norm, (q, q_norm))
@@ -664,7 +691,7 @@ def _execute(
                     return {
                         "ok": False,
                         "uipi_blocked": True,
-                        "error": "当前目标窗口以管理员权限运行，普通权限客户端的点击和按键会被 Windows 系统隔离拦截。请在右下角托盘菜单点「以管理员身份重启」后重试。",
+                        "error": tr('当前目标窗口以管理员权限运行，普通权限客户端的点击和按键会被 Windows 系统隔离拦截。请在右下角托盘菜单点「以管理员身份重启」后重试。'),
                     }
 
             if act == "focus_window":
@@ -797,7 +824,7 @@ def _execute(
                     return {
                         "ok": False,
                         "uipi_blocked": True,
-                        "error": "当前目标窗口以管理员权限运行，普通权限客户端的点击和按键会被 Windows 系统隔离拦截。请在右下角托盘菜单点「以管理员身份重启」后重试。",
+                        "error": tr('当前目标窗口以管理员权限运行，普通权限客户端的点击和按键会被 Windows 系统隔离拦截。请在右下角托盘菜单点「以管理员身份重启」后重试。'),
                     }
                 move_cursor_smooth(tx, ty)
                 btn_kind = "right" if a.get("right") else "left"
@@ -1527,7 +1554,7 @@ class QwenDiveWorker(QtCore.QObject):
         self.feedback = FeedbackStore()
         self._utterances: dict[str, str] = {}
         self._gateway_launch = False
-        self.edge_asr = LocalSenseVoiceEngine()
+        self.edge_asr = create_edge_asr_engine()
         self.local_vad = LocalSileroVAD()
         self.speaker = InstantWindowsSpeaker(self._on_speaker_state)
         self.subtasks = BackgroundSubtaskRunner(self._on_subtask_done)
@@ -1546,7 +1573,7 @@ class QwenDiveWorker(QtCore.QObject):
         self.sig_log.emit(f"[фоновая задача {tag} · {title}] {summary}")
         self.memory.record(fg_window="BackgroundSubtask", user_text=title, ai_reply=summary[:200], actions_summary=f"subtask:{task_id}", mode="plan")
         first_line = summary.splitlines()[1] if len(summary.splitlines()) > 1 else summary
-        spoken = f"后台任务{title}已{tag}。" if ok else f"后台任务{title}出现异常。"
+        spoken = f"{tr('后台任务')}{title}{tr('已')}{tag}。" if ok else f"{tr('后台任务')}{title}{tr('出现异常。')}"
         if self.session_active.is_set():
             self.sig_caption.emit(f"✓ {title}: {first_line[:16]}")
             self.maybe_speak(spoken)
@@ -1555,7 +1582,7 @@ class QwenDiveWorker(QtCore.QObject):
         if active:
             prewarm_app_catalog()
             self.session_active.set()
-            self.sig_state.emit("listening", "连接中...")
+            self.sig_state.emit("listening", tr('连接中...'))
             self.enqueue(
                 {
                     "type": "config",
@@ -1584,7 +1611,7 @@ class QwenDiveWorker(QtCore.QObject):
                         asyncio.run_coroutine_threadsafe(sock.close(), lp)
                     except Exception:
                         pass
-            self.sig_state.emit("idle", "待机中 (已关麦)")
+            self.sig_state.emit("idle", tr('待机中 (已关麦)'))
 
     def shutdown(self) -> None:
         self._stop_all = True
@@ -1595,7 +1622,7 @@ class QwenDiveWorker(QtCore.QObject):
         if self.session_active.is_set():
             self.enqueue({"type": "tts_state", "playing": playing})
             if not playing:
-                self.sig_state.emit("listening", "聆听中")
+                self.sig_state.emit("listening", tr('聆听中'))
 
     def start(self) -> None:
         threading.Thread(target=lambda: asyncio.run(self._ws_main()), daemon=True).start()
@@ -1616,7 +1643,7 @@ class QwenDiveWorker(QtCore.QObject):
             try:
                 self._process_local_utterance(audio_f32, peak_r, epoch)
             except Exception as e:
-                self.sig_log.emit(f"[ASR异常] {e}")
+                self.sig_log.emit(f"{tr('[ASR异常] ')}{e}")
 
     def enqueue(self, item: dict[str, Any], *, epoch: int | None = None) -> None:
         with self._speech_lock:
@@ -1661,17 +1688,17 @@ class QwenDiveWorker(QtCore.QObject):
             return
         self.speaker.stop()
         self.sig_clear_approval.emit()
-        self.sig_state.emit("listening", "聆听中")
+        self.sig_state.emit("listening", tr('聆听中'))
 
     def reset_adaptive_voiceprint(self) -> None:
         self.edge_asr.voiceprint.clear_profile()
         self.sig_voiceprint_status.emit(True, self.edge_asr.voiceprint.status_label)
-        self.sig_log.emit("🔄 已重置自适应声纹，将自动从您接下来的 2 条指令静默学习。")
+        self.sig_log.emit(tr('🔄 已重置自适应声纹，将自动从您接下来的 2 条指令静默学习。'))
 
     def toggle_adaptive_voiceprint(self) -> None:
         self.edge_asr.voiceprint.enabled = not self.edge_asr.voiceprint.enabled
         self.sig_voiceprint_status.emit(self.edge_asr.voiceprint.enabled, self.edge_asr.voiceprint.status_label)
-        self.sig_log.emit(f"🔐 自适应声纹锁：{self.edge_asr.voiceprint.status_label}")
+        self.sig_log.emit(f"{tr('🔐 自适应声纹锁：')}{self.edge_asr.voiceprint.status_label}")
 
     _keypad_escape = threading.Lock()
 
@@ -1737,17 +1764,19 @@ class QwenDiveWorker(QtCore.QObject):
             return
         txt = et.text.strip()
         low = txt.lower()
-        has_wake = any(w in low for w in ("qwendive", "skydive", "千跃", "问跃", "天问", "小云", "助手"))
+        has_wake = any(w in low for w in ("qwendive", "skydive", "千跃", "问跃", "天问", "小云", "助手",
+                                          "квендайв", "кьюэндайв", "квен дайв", "куэндайв", "скайдайв", "скай дайв",
+                                          "квен", "ассистент", "помощник"))
 
         # 1. Flexible Adaptive Voiceprint check: block clear strangers (<0.30) unless loud explicit wake call
         if not et.voiceprint_pass and not (has_wake and rms_peak >= 0.040):
-            self.sig_ignored.emit(txt or "(非主人语音)", f"声纹过滤({et.voiceprint_score:.2f})")
+            self.sig_ignored.emit(txt or tr('(非主人语音)'), f"{tr('声纹过滤(')}{et.voiceprint_score:.2f})")
             return
 
         # 2. SenseVoice native AED non-speech rejection (BGM / Laughter / Cough / Applause)
         if et.is_non_speech_event:
-            ev = ",".join(et.aed_tags) or "非人声"
-            self.sig_ignored.emit(txt or f"[{ev}]", f"声学事件:{ev}")
+            ev = ",".join(et.aed_tags) or tr('非人声')
+            self.sig_ignored.emit(txt or f"[{ev}]", f"{tr('声学事件:')}{ev}")
             return
 
         if not txt:
@@ -1758,14 +1787,16 @@ class QwenDiveWorker(QtCore.QObject):
         if signal == "pure":
             if self.active_lanes_count or self.ai_playing:
                 self.trigger_stop(epoch=epoch)
-            self.sig_state.emit("listening", "收到反馈")
+            self.sig_state.emit("listening", tr('收到反馈'))
             return
         if signal == "mixed":
             txt = command_after_feedback(txt)
             if has_wake and self.listen_mode == "wake" and not any(
-                word in txt.lower() for word in ("qwendive", "skydive", "千跃", "问跃", "天问", "小云", "助手")
+                word in txt.lower() for word in ("qwendive", "skydive", "千跃", "问跃", "天问", "小云", "助手",
+                                                 "квендайв", "кьюэндайв", "квен дайв", "куэндайв", "скайдайв", "скай дайв",
+                                                 "квен", "ассистент", "помощник")
             ):
-                txt = "千跃，" + txt
+                txt = tr('千跃，') + txt
         # Stop is processed on-device first, including when only TTS is active.
         if is_stop_intent(txt):
             self.trigger_stop(epoch=epoch)
@@ -1776,7 +1807,7 @@ class QwenDiveWorker(QtCore.QObject):
             self.edge_asr.voiceprint.stash_candidate(utt_id, et.embedding)
 
         self.sig_log.emit(
-            f"[端侧 {et.asr_ms:.0f}ms | 声纹:{et.voiceprint_zone}({et.voiceprint_score}) | aed={et.aed_tags}] {txt}"
+            f"{tr('[端侧 ')}{et.asr_ms:.0f}{tr('ms | 声纹:')}{et.voiceprint_zone}({et.voiceprint_score}) | aed={et.aed_tags}] {txt}"
         )
 
         # 3. Local <20 ms Everyday Shortcut check
@@ -1803,7 +1834,7 @@ class QwenDiveWorker(QtCore.QObject):
             if self.edge_asr.voiceprint.confirm_owner_utterance(utt_id):
                 self.sig_voiceprint_status.emit(True, self.edge_asr.voiceprint.status_label)
             self.sig_state.emit("acting", f"[{sc.elapsed_ms:.0f}ms] {sc.label}")
-            self.sig_log.emit(f"⚡ [本地快捷 {sc.elapsed_ms:.1f}ms · 0大模型] {sc.label}")
+            self.sig_log.emit(f"{tr('⚡ [本地快捷 ')}{sc.elapsed_ms:.1f}{tr('ms · 0大模型] ')}{sc.label}")
             fg = get_window_context(include_uia=False).get("foreground_title", "")
             self.memory.record(fg_window=fg, user_text=txt, ai_reply=sc.speak, actions_summary=sc.label, mode="shortcut")
             self.maybe_speak(sc.speak)
@@ -1835,7 +1866,7 @@ class QwenDiveWorker(QtCore.QObject):
             strokes = self.overlay.get_and_clear_user_strokes()
             b64_ink, _im = capture_frame_with_user_ink(strokes)
             payload["draw_overlay_b64"] = b64_ink
-            self.sig_log.emit(f"✏️ 已叠加 {len(strokes)} 笔手绘红圈并发送至 Qwen4-35B")
+            self.sig_log.emit(f"{tr('✏️ 已叠加 ')}{len(strokes)}{tr(' 笔手绘红圈并发送至 Qwen4-35B')}")
 
         self.enqueue(payload, epoch=epoch)
 
@@ -1866,7 +1897,7 @@ class QwenDiveWorker(QtCore.QObject):
                     if self.is_active and epoch == self._speech_epoch:
                         self._asr_q.put_nowait((epoch, audio_f32, peak_r))
                 except queue.Full:
-                    self.sig_caption.emit("语音处理繁忙，请再说一次")
+                    self.sig_caption.emit(tr('语音处理繁忙，请再说一次'))
 
             last_partial_sent = [""]
 
@@ -1947,7 +1978,7 @@ class QwenDiveWorker(QtCore.QObject):
                         last_partial_t[0] = now
                         if self.ai_playing and self.duplex_always_listen:
                             self.speaker.stop()
-                        self.sig_state.emit("user_speaking", "正在听…")
+                        self.sig_state.emit("user_speaking", tr('正在听…'))
                         utt_chunks.extend(pre_roll)
                         pre_roll.clear()
                     if rms > utt_rms_peak[0]:
@@ -1972,7 +2003,7 @@ class QwenDiveWorker(QtCore.QObject):
                         if sf >= 4:
                             _dispatch_final(done_chunks, peak_r, epoch)
                         else:
-                            self.sig_state.emit("listening", "聆听中")
+                            self.sig_state.emit("listening", tr('聆听中'))
                     pre_roll.append(f32.copy())
 
             try:
@@ -1981,7 +2012,7 @@ class QwenDiveWorker(QtCore.QObject):
                     while not self._stop_all and self.session_active.is_set():
                         time.sleep(0.08)
             except Exception as e:
-                self.sig_caption.emit(f"麦克风不可用: {e}")
+                self.sig_caption.emit(f"{tr('麦克风不可用: ')}{e}")
                 time.sleep(1.0)
             finally:
                 self.mic_stream_open = False
@@ -2131,10 +2162,10 @@ class QwenDiveWorker(QtCore.QObject):
                                         "max_lanes": self.max_lanes,
                                     }
                                 )
-                                self.sig_state.emit("listening", "聆听中")
+                                self.sig_state.emit("listening", tr('聆听中'))
                                 n_back = msg.get("vllm_backends", 1)
                                 self.sig_log.emit(
-                                    f"已连接 QwenDive 服务 ({self.max_lanes}路并发 · {n_back}个vLLM后端)"
+                                    f"{tr('已连接 QwenDive 服务 (')}{self.max_lanes}{tr('路并发 · ')}{n_back}{tr('个vLLM后端)')}"
                                 )
                             elif mtype == "lane_status":
                                 act_n = int(msg.get("active_count", 0))
@@ -2146,9 +2177,9 @@ class QwenDiveWorker(QtCore.QObject):
                                 stxt = str(msg.get("text", "")).strip()
                                 lid = str(msg.get("lane_id", ""))
                                 if stxt:
-                                    self.sig_log.emit(f"⚡ [句中预判 {lid}] 正在并行预热视觉推理: {stxt}")
+                                    self.sig_log.emit(f"{tr('⚡ [句中预判 ')}{lid}{tr('] 正在并行预热视觉推理: ')}{stxt}")
                             elif mtype == "state":
-                                self.sig_state.emit(msg.get("state", "listening"), msg.get("caption", "聆听中"))
+                                self.sig_state.emit(msg.get("state", "listening"), msg.get("caption", tr('聆听中')))
                             elif mtype == "transcript_final":
                                 t = msg.get("text", "").strip()
                                 if t:
@@ -2183,9 +2214,9 @@ class QwenDiveWorker(QtCore.QObject):
                                     self.feedback.record(msg["outcome"])
                             elif mtype == "steering_ack":
                                 stxt = str(msg.get("text", "")).strip()
-                                early_tag = "句中提前" if msg.get("early") else "实时"
-                                self.sig_caption.emit(f"收到 · {stxt[:16]}")
-                                self.sig_log.emit(f"🧭 [{early_tag}纠偏注入下一步] {stxt}")
+                                early_tag = tr('句中提前') if msg.get("early") else tr('实时')
+                                self.sig_caption.emit(f"{tr('收到 · ')}{stxt[:16]}")
+                                self.sig_log.emit(f"🧭 [{early_tag}{tr('纠偏注入下一步] ')}{stxt}")
                             elif mtype == "capture_now":
                                 epoch = self._speech_epoch
                                 b64, _ = await asyncio.to_thread(capture_frame_with_user_ink, [])
@@ -2220,7 +2251,7 @@ class QwenDiveWorker(QtCore.QObject):
                                         return
                                     self.feedback.batch(actions, res)
                                     if res.get("launch_status") in {"ambiguous", "not_found"}:
-                                        self.sig_callout.emit(500, 250, "本机应用", res["error"], False, 12000, "local-app", False)
+                                        self.sig_callout.emit(500, 250, tr('本机应用'), res["error"], False, 12000, "local-app", False)
                                     # Persist trace to local SQLite episodic memory
                                     try:
                                         fg = (res.get("win_ctx") or {}).get("foreground_title", "")
@@ -2243,7 +2274,7 @@ class QwenDiveWorker(QtCore.QObject):
                             elif mtype == "cancel_batch":
                                 self._cancel_batch(msg.get("req_id", ""))
                             elif mtype == "approval_request":
-                                self.sig_approval.emit(str(msg.get("summary", "敏感操作")))
+                                self.sig_approval.emit(str(msg.get("summary", tr('敏感操作'))))
                             elif mtype == "approval_closed":
                                 self.sig_clear_approval.emit()
                             elif mtype == "barge_in":
@@ -2264,7 +2295,7 @@ class QwenDiveWorker(QtCore.QObject):
                                         self.speaker.speak(txt)
                                     else:
                                         self.sig_state.emit("listening", txt)
-                                        self.sig_log.emit(f"[QwenDive 回复 · 静音模式] {txt}")
+                                        self.sig_log.emit(f"{tr('[QwenDive 回复 · 静音模式] ')}{txt}")
                                     request_text = self._utterances.get(msg.get("utt_id", ""), "")
                                     if request_text:
                                         fg = get_window_context(include_uia=False).get("foreground_title", "")
@@ -2273,14 +2304,14 @@ class QwenDiveWorker(QtCore.QObject):
                                 uid = str(msg.get("utt_id", ""))
                                 if uid and self.edge_asr.voiceprint.confirm_owner_utterance(uid):
                                     self.sig_voiceprint_status.emit(True, self.edge_asr.voiceprint.status_label)
-                                    self.sig_log.emit(f"🔐 声纹自动学习更新：{self.edge_asr.voiceprint.status_label}")
+                                    self.sig_log.emit(f"{tr('🔐 声纹自动学习更新：')}{self.edge_asr.voiceprint.status_label}")
                             elif mtype == "queued":
                                 qtxt = str(msg.get("text", "")).strip()
                                 qlen = int(msg.get("queue_len", 1))
-                                self.sig_caption.emit(f"接下来 · {qtxt[:16]}")
-                                self.sig_log.emit(f"📝 [待办 #{qlen}] 执行中已记录下一句：{qtxt}")
+                                self.sig_caption.emit(f"{tr('接下来 · ')}{qtxt[:16]}")
+                                self.sig_log.emit(f"{tr('📝 [待办 #')}{qlen}{tr('] 执行中已记录下一句：')}{qtxt}")
                             elif mtype == "ignored":
-                                self.sig_ignored.emit(str(msg.get("text", "")), str(msg.get("reason", "旁白")))
+                                self.sig_ignored.emit(str(msg.get("text", "")), str(msg.get("reason", tr('旁白'))))
                     finally:
                         self.abort_ev.set()
                         self._awaiting_stop = False
@@ -2291,7 +2322,7 @@ class QwenDiveWorker(QtCore.QObject):
             except Exception:
                 self._main_ws = None
                 if self.session_active.is_set():
-                    self.sig_state.emit("idle", "重连中...")
+                    self.sig_state.emit("idle", tr('重连中...'))
                     await asyncio.sleep(1.5)
 
 
@@ -2346,7 +2377,7 @@ def make_qwendive_tray_icon(active: bool = False) -> QtGui.QIcon:
 class QwenDiveConsole(QtWidgets.QWidget):
     def __init__(self, on_toggle_active, on_enroll_vp, on_toggle_draw, on_recenter, on_quit):
         super().__init__()
-        self.setWindowTitle("QwenDive (千跃) · 后台控制台")
+        self.setWindowTitle(tr('QwenDive (千跃) · 后台控制台'))
         self.setWindowIcon(make_qwendive_tray_icon(False))
         self.resize(520, 350)
         self.setStyleSheet(
@@ -2360,16 +2391,16 @@ class QwenDiveConsole(QtWidgets.QWidget):
         lay.setSpacing(8)
 
         top = QtWidgets.QHBoxLayout()
-        hdr = QtWidgets.QLabel("QwenDive (千跃) · 桌面助手")
+        self.hdr = hdr = QtWidgets.QLabel(tr('QwenDive (千跃) · 桌面助手'))
         hdr.setStyleSheet("font: 700 13.5px 'Microsoft YaHei UI'; color: #38BDF8;")
-        self.badge = QtWidgets.QLabel("● 待机中 (已关麦/已关屏)")
+        self.badge = QtWidgets.QLabel(tr('● 待机中 (已关麦/已关屏)'))
         self.badge.setStyleSheet("font: 600 11.5px 'Microsoft YaHei UI'; color: #94A3B8;")
         top.addWidget(hdr)
         top.addStretch(1)
         top.addWidget(self.badge)
         lay.addLayout(top)
 
-        self.sub_info = QtWidgets.QLabel("Локальный движок: SenseVoice-int8 · голосовой замок CAM++ · дерево UIA · локальная память SQLite")
+        self.sub_info = QtWidgets.QLabel(tr("本地引擎: SenseVoice-int8 · голосовой замок CAM++ · дерево UIA · локальная память SQLite"))
         self.sub_info.setStyleSheet("font: 11px 'Microsoft YaHei UI'; color: #64748B;")
         lay.addWidget(self.sub_info)
 
@@ -2378,20 +2409,20 @@ class QwenDiveConsole(QtWidgets.QWidget):
         lay.addWidget(self.log_box, 1)
 
         row = QtWidgets.QHBoxLayout()
-        self.btn_toggle = QtWidgets.QPushButton("🎙️ 唤醒 QwenDive")
+        self.btn_toggle = QtWidgets.QPushButton(tr('🎙️ 唤醒 QwenDive'))
         self.btn_toggle.setStyleSheet("background:#0284C7; color:#FFFFFF; border:none; border-radius:8px; padding:6px 13px; font:600 12px 'Microsoft YaHei UI';")
         self.btn_toggle.clicked.connect(on_toggle_active)
 
-        self.btn_vp = QtWidgets.QPushButton("🔇 语音回复:关(默认)")
+        self.btn_vp = QtWidgets.QPushButton(tr('🔇 语音回复:关(默认)'))
         self.btn_vp.clicked.connect(on_enroll_vp)
 
-        btn_draw = QtWidgets.QPushButton("✏️ Экранная кисть (Alt+D)")
+        self.btn_draw = btn_draw = QtWidgets.QPushButton(tr('✏️ 屏幕画笔 (Alt+D)'))
         btn_draw.clicked.connect(on_toggle_draw)
 
-        btn_center = QtWidgets.QPushButton("🎯 居中")
+        self.btn_center = btn_center = QtWidgets.QPushButton(tr('🎯 居中'))
         btn_center.clicked.connect(on_recenter)
 
-        btn_quit = QtWidgets.QPushButton("✕ 退出")
+        self.btn_quit = btn_quit = QtWidgets.QPushButton(tr('✕ 退出'))
         btn_quit.setStyleSheet("background:#DC2626; color:#FFFFFF; border:none; border-radius:8px; padding:6px 12px; font:600 12px 'Microsoft YaHei UI';")
         btn_quit.clicked.connect(on_quit)
 
@@ -2400,16 +2431,27 @@ class QwenDiveConsole(QtWidgets.QWidget):
         lay.addLayout(row)
 
     def set_active_ui(self, active: bool):
+        self._active = bool(active)
         if active:
-            self.badge.setText("● 已唤醒 (本地语音+2卡大脑)")
+            self.badge.setText(tr('● 已唤醒 (本地语音+2卡大脑)'))
             self.badge.setStyleSheet("font: 600 11.5px 'Microsoft YaHei UI'; color: #34D399;")
-            self.btn_toggle.setText("💤 休眠关麦")
+            self.btn_toggle.setText(tr('💤 休眠关麦'))
             self.btn_toggle.setStyleSheet("background:#475569; color:#FFFFFF; border:none; border-radius:8px; padding:6px 13px; font:600 12px 'Microsoft YaHei UI';")
         else:
-            self.badge.setText("● 待机中 (已关麦/已关屏)")
+            self.badge.setText(tr('● 待机中 (已关麦/已关屏)'))
             self.badge.setStyleSheet("font: 600 11.5px 'Microsoft YaHei UI'; color: #94A3B8;")
-            self.btn_toggle.setText("🎙️ 唤醒 QwenDive")
+            self.btn_toggle.setText(tr('🎙️ 唤醒 QwenDive'))
             self.btn_toggle.setStyleSheet("background:#0284C7; color:#FFFFFF; border:none; border-radius:8px; padding:6px 13px; font:600 12px 'Microsoft YaHei UI';")
+
+    def retranslate(self, voice_on: bool = False):
+        self.setWindowTitle(tr('QwenDive (千跃) · 后台控制台'))
+        self.hdr.setText(tr('QwenDive (千跃) · 桌面助手'))
+        self.set_active_ui(getattr(self, "_active", False))
+        self.btn_vp.setText(tr('🔊 语音回复:开') if voice_on else tr('🔇 语音回复:关(默认)'))
+        self.btn_draw.setText(tr('✏️ 屏幕画笔 (Alt+D)'))
+        self.btn_center.setText(tr('🎯 居中'))
+        self.btn_quit.setText(tr('✕ 退出'))
+        self.sub_info.setText(tr("本地引擎: SenseVoice-int8 · голосовой замок CAM++ · дерево UIA · локальная память SQLite"))
 
     def showEvent(self, ev):
         super().showEvent(ev)
@@ -2457,7 +2499,7 @@ class QwenDiveHeadUnit(QtWidgets.QWidget):
         pl.setContentsMargins(14, 0, 5, 0)
         pl.setSpacing(10)
 
-        self.status_lbl = QtWidgets.QLabel("聆听中")
+        self.status_lbl = QtWidgets.QLabel(tr('聆听中'))
         self.status_lbl.setStyleSheet(
             "color: #F8FAFC; font: 600 12.5px 'Microsoft YaHei UI'; border: none; background: transparent;"
         )
@@ -2477,12 +2519,12 @@ class QwenDiveHeadUnit(QtWidgets.QWidget):
         al = QtWidgets.QHBoxLayout(self.approval_bar)
         al.setContentsMargins(12, 4, 8, 4)
         al.setSpacing(8)
-        self.approval_lbl = QtWidgets.QLabel("确认执行？")
+        self.approval_lbl = QtWidgets.QLabel(tr('确认执行？'))
         self.approval_lbl.setStyleSheet("color: #FDE68A; font: 600 12px 'Microsoft YaHei UI'; border: none;")
-        b_ok = QtWidgets.QPushButton("批准")
+        b_ok = QtWidgets.QPushButton(tr('批准'))
         b_ok.setStyleSheet("background:#22C55E; color:#052E16; font:bold 11.5px 'Microsoft YaHei UI'; border-radius:9px; padding:3px 10px; border:none;")
         b_ok.clicked.connect(lambda: self._decide(True))
-        b_no = QtWidgets.QPushButton("拒绝")
+        b_no = QtWidgets.QPushButton(tr('拒绝'))
         b_no.setStyleSheet("background:#334155; color:#F8FAFC; font:bold 11.5px 'Microsoft YaHei UI'; border-radius:9px; padding:3px 10px; border:none;")
         b_no.clicked.connect(lambda: self._decide(False))
         al.addWidget(self.approval_lbl)
@@ -2519,79 +2561,112 @@ class QwenDiveHeadUnit(QtWidgets.QWidget):
 
         self._position_top_center()
         self._refresh_sub_info()
-        self.console.append_log("QwenDive (千跃) 已在右下角待机（默认静音回复 · 自适应声纹免录入 · 操作中可以继续说话）。")
+        self.console.append_log(tr('QwenDive (千跃) 已在右下角待机（默认静音回复 · 自适应声纹免录入 · 操作中可以继续说话）。'))
 
     def _refresh_sub_info(self):
         vp_str = self.worker.edge_asr.voiceprint.status_label
-        tts_str = "语音播报:开" if self.worker.voice_reply_enabled else "静音"
-        mic_str = "耳机模式" if self.worker.duplex_always_listen else "防回声"
+        tts_str = tr('语音播报:开') if self.worker.voice_reply_enabled else tr('静音')
+        mic_str = tr('耳机模式') if self.worker.duplex_always_listen else tr('防回声')
         self.console.sub_info.setText(
-            f"自动并发:{self.worker.active_lanes_count}/{self.worker.max_lanes}路 · {tts_str} · {mic_str} · 声纹:{vp_str} · 记忆:{self.worker.memory.count()}条"
+            f"{tr('自动并发:')}{self.worker.active_lanes_count}/{self.worker.max_lanes}{tr('路 · ')}{tts_str} · {mic_str}{tr(' · 声纹:')}{vp_str}{tr(' · 记忆:')}{self.worker.memory.count()}{tr('条')}"
         )
+
+    _MENU_STYLE = (
+        "QMenu { background: #11131A; color: #F1F5F9; border: 1px solid #334155; border-radius: 8px; padding: 4px; font: 12px 'Microsoft YaHei UI'; }"
+        "QMenu::item { padding: 6px 14px; border-radius: 5px; }"
+        "QMenu::item:selected { background: #1E293B; }"
+    )
+
+    def _add_language_menu(self, menu):
+        lang_menu = menu.addMenu("🌐 " + ("Язык" if get_lang() == "ru" else "语言"))
+        for code in I18N_LANGS:
+            act = lang_menu.addAction(I18N_LANG_LABELS[code])
+            act.setCheckable(True)
+            act.setChecked(get_lang() == code)
+            act.triggered.connect(lambda _checked=False, c=code: self._set_ui_language(c))
+        return lang_menu
 
     def _setup_tray(self):
         self.tray = QtWidgets.QSystemTrayIcon(self._icon_standby, self)
-        self.tray.setToolTip("QwenDive (千跃) · 待机中 (默认不说话 · 左键点击唤醒)")
-        tmenu = QtWidgets.QMenu()
-        tmenu.setStyleSheet(
-            "QMenu { background: #11131A; color: #F1F5F9; border: 1px solid #334155; border-radius: 8px; padding: 4px; font: 12px 'Microsoft YaHei UI'; }"
-            "QMenu::item { padding: 6px 14px; border-radius: 5px; }"
-            "QMenu::item:selected { background: #1E293B; }"
-        )
-        self._tray_wake_act = tmenu.addAction("🎙️ 唤醒 QwenDive (开启语音与画面)")
-        self._tray_wake_act.triggered.connect(self.toggle_session)
-        tmenu.addAction("✏️ Обводка кистью (Alt+D)").triggered.connect(self.toggle_draw_mode)
-        tmenu.addAction("🎯 悬浮球回顶部居中").triggered.connect(self.recenter_top)
-        tmenu.addAction("📊 打开后台控制台").triggered.connect(self._show_console)
-        tmenu.addAction("本机反馈记录…").triggered.connect(self._show_feedback)
-        tmenu.addSeparator()
-        self._tray_tts_act = tmenu.addAction("🔇 语音播报：已关闭(默认不说话 · 点此开启)")
-        self._tray_tts_act.triggered.connect(self._toggle_voice_reply)
-        self._tray_duplex_act = tmenu.addAction(
-            f"🎧 耳机模式：{'已开启(播报时免锁麦)' if self.worker.duplex_always_listen else '已关闭(防扬声器回声)'}"
-        )
-        self._tray_duplex_act.triggered.connect(self._toggle_duplex_mic)
-        self._tray_lanes_act = tmenu.addAction(f"🔀 自动并发上限：{self.worker.max_lanes} 路 (自动按需扩容)")
-        self._tray_lanes_act.triggered.connect(self._cycle_max_lanes)
-        self._tray_listen_act = tmenu.addAction("🧠 触发模式：智能辨别 (点此切换)")
-        self._tray_listen_act.triggered.connect(self._cycle_listen_mode)
-        self._tray_vp_act = tmenu.addAction(f"🔐 自适应声纹：{self.worker.edge_asr.voiceprint.status_label}")
-        self._tray_vp_act.triggered.connect(self.worker.toggle_adaptive_voiceprint)
-        tmenu.addAction("🔄 重置自适应声纹").triggered.connect(self.worker.reset_adaptive_voiceprint)
-        self._tray_ann_act = tmenu.addAction("⭕ 仅画圈指路 (不碰鼠标)")
-        self._tray_ann_act.triggered.connect(self._toggle_annotate)
-        if is_client_admin():
-            adm_act = tmenu.addAction("🛡️ 权限：管理员模式（可控制管理员窗口）")
-            adm_act.setEnabled(False)
-        else:
-            tmenu.addAction("🛡️ 以管理员身份重启（控制管理员/游戏平台窗口）").triggered.connect(self.relaunch_as_admin)
-        tmenu.addSeparator()
-        tmenu.addAction("✕ 退出 QwenDive").triggered.connect(self.quit_app)
-        self.tray.setContextMenu(tmenu)
+        self.tray.setToolTip(tr('QwenDive (千跃) · 待机中 (默认不说话 · 左键点击唤醒)'))
+        self.tray.setContextMenu(self._build_tray_menu())
         self.tray.activated.connect(self._on_tray_activated)
         self.tray.show()
+
+    def _build_tray_menu(self):
+        tmenu = QtWidgets.QMenu()
+        tmenu.setStyleSheet(self._MENU_STYLE)
+        self._tray_wake_act = tmenu.addAction(tr('🎙️ 唤醒 QwenDive (开启语音与画面)'))
+        self._tray_wake_act.triggered.connect(self.toggle_session)
+        tmenu.addAction(tr('✏️ 屏幕画笔 (Alt+D)')).triggered.connect(self.toggle_draw_mode)
+        tmenu.addAction(tr('🎯 悬浮球回顶部居中')).triggered.connect(self.recenter_top)
+        tmenu.addAction(tr('📊 打开后台控制台')).triggered.connect(self._show_console)
+        tmenu.addAction(tr('本机反馈记录…')).triggered.connect(self._show_feedback)
+        tmenu.addSeparator()
+        self._tray_tts_act = tmenu.addAction(tr('🔇 语音播报：已关闭(默认不说话 · 点此开启)'))
+        self._tray_tts_act.triggered.connect(self._toggle_voice_reply)
+        self._tray_duplex_act = tmenu.addAction(
+            f"{tr('🎧 耳机模式：')}{tr('已开启(播报时免锁麦)') if self.worker.duplex_always_listen else tr('已关闭(防扬声器回声)')}"
+        )
+        self._tray_duplex_act.triggered.connect(self._toggle_duplex_mic)
+        self._tray_lanes_act = tmenu.addAction(f"{tr('🔀 自动并发上限：')}{self.worker.max_lanes}{tr(' 路 (自动按需扩容)')}")
+        self._tray_lanes_act.triggered.connect(self._cycle_max_lanes)
+        self._tray_listen_act = tmenu.addAction(
+            {"smart": tr('🧠 触发模式：智能辨别 (只执行对我说的话)'),
+             "wake": tr('🔔 触发模式：唤醒词模式 (需喊 QwenDive/千跃)'),
+             "always": tr('⚡ 触发模式：自由全听 (每句都执行)')}.get(self.worker.listen_mode, tr('🧠 触发模式：智能辨别 (点此切换)'))
+        )
+        self._tray_listen_act.triggered.connect(self._cycle_listen_mode)
+        self._tray_vp_act = tmenu.addAction(f"{tr('🔐 自适应声纹：')}{self.worker.edge_asr.voiceprint.status_label}")
+        self._tray_vp_act.triggered.connect(self.worker.toggle_adaptive_voiceprint)
+        tmenu.addAction(tr('🔄 重置自适应声纹')).triggered.connect(self.worker.reset_adaptive_voiceprint)
+        self._tray_ann_act = tmenu.addAction(tr('🎯 切回实控电脑') if self.worker.annotate_only else tr('⭕ 仅画圈指路 (不碰鼠标)'))
+        self._tray_ann_act.triggered.connect(self._toggle_annotate)
+        self._add_language_menu(tmenu)
+        if is_client_admin():
+            adm_act = tmenu.addAction(tr('🛡️ 权限：管理员模式（可控制管理员窗口）'))
+            adm_act.setEnabled(False)
+        else:
+            tmenu.addAction(tr('🛡️ 以管理员身份重启（控制管理员/游戏平台窗口）')).triggered.connect(self.relaunch_as_admin)
+        tmenu.addSeparator()
+        tmenu.addAction(tr('✕ 退出 QwenDive')).triggered.connect(self.quit_app)
+        if self.worker.voice_reply_enabled:
+            self._tray_tts_act.setText(tr('🔊 语音播报：已开启 (点此切回静音)'))
+        if self.worker.is_active:
+            self._tray_wake_act.setText(tr('💤 休眠回托盘 (关闭麦克风与录屏)'))
+            self.tray.setToolTip(tr('QwenDive (千跃) · 语音操控中 (左键点击休眠关麦)'))
+        else:
+            self.tray.setToolTip(tr('QwenDive (千跃) · 待机中 (默认不说话 · 左键点击唤醒)'))
+        return tmenu
+
+    def _set_ui_language(self, lang: str):
+        set_lang(lang)
+        self.tray.setContextMenu(self._build_tray_menu())
+        self.console.retranslate(self.worker.voice_reply_enabled)
+        self._refresh_sub_info()
+        self.console.append_log("🌐 Язык интерфейса: Русский" if get_lang() == "ru" else "🌐 界面语言：中文")
 
     def _toggle_voice_reply(self):
         self.worker.voice_reply_enabled = not self.worker.voice_reply_enabled
         if not self.worker.voice_reply_enabled:
             self.worker.speaker.stop()
         self._tray_tts_act.setText(
-            "🔊 语音播报：已开启 (点此切回静音)" if self.worker.voice_reply_enabled else "🔇 语音播报：已关闭(默认不说话 · 点此开启)"
+            tr('🔊 语音播报：已开启 (点此切回静音)') if self.worker.voice_reply_enabled else tr('🔇 语音播报：已关闭(默认不说话 · 点此开启)')
         )
-        self.console.btn_vp.setText("🔊 语音回复:开" if self.worker.voice_reply_enabled else "🔇 语音回复:关(默认)")
+        self.console.btn_vp.setText(tr('🔊 语音回复:开') if self.worker.voice_reply_enabled else tr('🔇 语音回复:关(默认)'))
         self._refresh_sub_info()
-        self.console.append_log("🔊 已开启 QwenDive 语音播报。" if self.worker.voice_reply_enabled else "🔇 已切回默认静音模式（QwenDive 不说话，仅文字+动作）。")
+        self.console.append_log(tr('🔊 已开启 QwenDive 语音播报。') if self.worker.voice_reply_enabled else tr('🔇 已切回默认静音模式（QwenDive 不说话，仅文字+动作）。'))
 
     def _toggle_duplex_mic(self):
         self.worker.duplex_always_listen = not self.worker.duplex_always_listen
         self._tray_duplex_act.setText(
-            f"🎧 耳机模式：{'已开启(播报时免锁麦)' if self.worker.duplex_always_listen else '已关闭(防扬声器回声)'}"
+            f"{tr('🎧 耳机模式：')}{tr('已开启(播报时免锁麦)') if self.worker.duplex_always_listen else tr('已关闭(防扬声器回声)')}"
         )
         self._refresh_sub_info()
         self.console.append_log(
-            "🎧 已开启耳机模式：播报期间保持正常音量收音，可边听边问触发多路并行！"
+            tr('🎧 已开启耳机模式：播报期间保持正常音量收音，可边听边问触发多路并行！')
             if self.worker.duplex_always_listen
-            else "🛡️ 已切回扬声器防回声模式（播报期间需提高音量打断）。"
+            else tr('🛡️ 已切回扬声器防回声模式（播报期间需提高音量打断）。')
         )
 
     def _cycle_max_lanes(self):
@@ -2600,16 +2675,16 @@ class QwenDiveHeadUnit(QtWidgets.QWidget):
         nxt = order[(order.index(cur) + 1) % len(order)] if cur in order else 8
         self.worker.max_lanes = nxt
         self.worker.enqueue({"type": "config", "max_lanes": nxt})
-        self._tray_lanes_act.setText(f"🔀 自动并发上限：{nxt} 路 (自动按需扩容)")
+        self._tray_lanes_act.setText(f"{tr('🔀 自动并发上限：')}{nxt}{tr(' 路 (自动按需扩容)')}")
         self._refresh_sub_info()
-        self.console.append_log(f"🔀 已调整并发上限 -> {nxt} 路（默认自动按需扩容）")
+        self.console.append_log(f"{tr('🔀 已调整并发上限 -> ')}{nxt}{tr(' 路（默认自动按需扩容）')}")
         if self.worker.is_active:
-            self._on_caption(f"⚡ 自动并发上限: {nxt} 路")
+            self._on_caption(f"{tr('⚡ 自动并发上限: ')}{nxt}{tr(' 路')}")
 
     def _on_lanes_update(self, active_count: int, max_lanes: int, lanes: list):
         self.worker.active_lanes_count = active_count
         self.worker.max_lanes = max_lanes
-        self._tray_lanes_act.setText(f"🔀 自动并发上限：{max_lanes} 路 (自动按需扩容)")
+        self._tray_lanes_act.setText(f"{tr('🔀 自动并发上限：')}{max_lanes}{tr(' 路 (自动按需扩容)')}")
         self._refresh_sub_info()
 
     def set_session_active(self, active: bool):
@@ -2619,10 +2694,11 @@ class QwenDiveHeadUnit(QtWidgets.QWidget):
             self.overlay.show()
             self.recenter_top()
             self.tray.setIcon(self._icon_active)
-            self.tray.setToolTip("QwenDive (千跃) · 语音操控中 (左键点击休眠关麦)")
-            self._tray_wake_act.setText("💤 休眠回托盘 (关闭麦克风与录屏)")
+            self.tray.setToolTip(tr('QwenDive (千跃) · 语音操控中 (左键点击休眠关麦)'))
+            self._tray_wake_act.setText(tr('💤 休眠回托盘 (关闭麦克风与录屏)'))
             self.console.set_active_ui(True)
-            self.console.append_log("QwenDive пробуждён: локальный SenseVoice + мозг Qwen4 готов.")
+            engine = getattr(self.worker.edge_asr, "engine_name", "ASR")
+            self.console.append_log(f"{tr('QwenDive 已唤醒：本地 ')}{engine}{tr(' + мозг Qwen4 готов。')}")
         else:
             self.overlay.set_draw_mode(False)
             self.worker.set_active(False)
@@ -2630,10 +2706,10 @@ class QwenDiveHeadUnit(QtWidgets.QWidget):
             self.overlay.hide()
             self.hide()
             self.tray.setIcon(self._icon_standby)
-            self.tray.setToolTip("QwenDive (千跃) · 待机中 (已关麦/已关屏 · 左键点击唤醒)")
-            self._tray_wake_act.setText("🎙️ 唤醒 QwenDive (开启语音与画面)")
+            self.tray.setToolTip(tr('QwenDive (千跃) · 待机中 (已关麦/已关屏 · 左键点击唤醒)'))
+            self._tray_wake_act.setText(tr('🎙️ 唤醒 QwenDive (开启语音与画面)'))
             self.console.set_active_ui(False)
-            self.console.append_log("已休眠回右下角托盘：麦克风句柄已关闭，录屏已停止。")
+            self.console.append_log(tr('已休眠回右下角托盘：麦克风句柄已关闭，录屏已停止。'))
 
     def toggle_session(self):
         self.set_session_active(not self.worker.is_active)
@@ -2644,17 +2720,17 @@ class QwenDiveHeadUnit(QtWidgets.QWidget):
         new_m = not self.overlay.draw_mode
         self.overlay.set_draw_mode(new_m)
         if new_m:
-            self._on_caption("✏️ 拖动鼠标红笔圈选 (松开即完成)")
-            self.console.append_log("✏️ 已开启双向红笔圈选模式（按住左键圈出目标，右键或 Esc 退出）")
+            self._on_caption(tr('✏️ 拖动鼠标红笔圈选 (松开即完成)'))
+            self.console.append_log(tr('✏️ 已开启双向红笔圈选模式（按住左键圈出目标，右键或 Esc 退出）'))
         else:
-            self._on_caption("聆听中")
+            self._on_caption(tr('聆听中'))
 
     def _on_user_drew(self, n_strokes: int):
         if n_strokes > 0:
-            self._on_caption(f"✏️ 已圈选({n_strokes}笔) · 请直接说话")
+            self._on_caption(f"{tr('✏️ 已圈选(')}{n_strokes}{tr('笔) · 请直接说话')}")
 
     def _on_vp_status(self, ok: bool, msg: str):
-        self._tray_vp_act.setText(f"🔐 自适应声纹：{msg}")
+        self._tray_vp_act.setText(f"{tr('🔐 自适应声纹：')}{msg}")
         self._refresh_sub_info()
 
     def _on_tray_activated(self, reason):
@@ -2676,35 +2752,35 @@ class QwenDiveHeadUnit(QtWidgets.QWidget):
     def _cycle_listen_mode(self):
         order = ("smart", "wake", "always")
         labels = {
-            "smart": "🧠 触发模式：智能辨别 (只执行对我说的话)",
-            "wake": "🔔 触发模式：唤醒词模式 (需喊 QwenDive/千跃)",
-            "always": "⚡ 触发模式：自由全听 (每句都执行)",
+            "smart": tr('🧠 触发模式：智能辨别 (只执行对我说的话)'),
+            "wake": tr('🔔 触发模式：唤醒词模式 (需喊 QwenDive/千跃)'),
+            "always": tr('⚡ 触发模式：自由全听 (每句都执行)'),
         }
         self.worker.listen_mode = order[(order.index(self.worker.listen_mode) + 1) % len(order)]
         self.worker.enqueue({"type": "config", "listen_mode": self.worker.listen_mode})
         self._tray_listen_act.setText(labels[self.worker.listen_mode])
-        self.console.append_log(f"切换模式 -> {labels[self.worker.listen_mode]}")
+        self.console.append_log(f"{tr('切换模式 -> ')}{labels[self.worker.listen_mode]}")
         if self.worker.is_active:
-            self._on_caption({"smart": "智能辨别模式", "wake": "唤醒词模式", "always": "自由全听模式"}[self.worker.listen_mode])
+            self._on_caption({"smart": tr('智能辨别模式'), "wake": tr('唤醒词模式'), "always": tr('自由全听模式')}[self.worker.listen_mode])
 
     def _on_ignored(self, text: str, reason: str):
         self.orb.state = "listening"
         self.overlay.set_state("listening")
-        self.console.append_log(f"[已忽略 · {reason}] {text}")
-        self.status_lbl.setText(f"已忽略({reason[:9]})")
+        self.console.append_log(f"{tr('[已忽略 · ')}{reason}] {text}")
+        self.status_lbl.setText(f"{tr('已忽略(')}{reason[:9]})")
         self.pill.adjustSize()
         QtCore.QTimer.singleShot(1100, self._restore_listening_label)
 
     def _restore_listening_label(self):
-        if self.worker.is_active and self.orb.state == "listening" and self.status_lbl.text().startswith("已忽略"):
-            self.status_lbl.setText("聆听中")
+        if self.worker.is_active and self.orb.state == "listening" and self.status_lbl.text().startswith(tr('已忽略')):
+            self.status_lbl.setText(tr('聆听中'))
             self.pill.adjustSize()
 
     def _toggle_annotate(self):
         self.worker.annotate_only = not self.worker.annotate_only
         self.worker.enqueue({"type": "config", "annotate_only": self.worker.annotate_only})
-        self._tray_ann_act.setText("🎯 切回实控电脑" if self.worker.annotate_only else "⭕ 仅画圈指路 (不碰鼠标)")
-        self._on_caption("仅画圈指路" if self.worker.annotate_only else "聆听中")
+        self._tray_ann_act.setText(tr('🎯 切回实控电脑') if self.worker.annotate_only else tr('⭕ 仅画圈指路 (不碰鼠标)'))
+        self._on_caption(tr('仅画圈指路') if self.worker.annotate_only else tr('聆听中'))
 
     def quit_app(self):
         self.worker.shutdown()
@@ -2759,26 +2835,27 @@ class QwenDiveHeadUnit(QtWidgets.QWidget):
             "QMenu::item { padding: 6px 14px; border-radius: 5px; }"
             "QMenu::item:selected { background: #1E293B; }"
         )
-        act_sleep = menu.addAction("💤 休眠回托盘 (关闭麦克风与录屏)")
-        act_draw = menu.addAction("✏️ Обводка красной ручкой (Alt+D)")
-        act_center = menu.addAction("🎯 回到顶部居中")
-        act_console = menu.addAction("📊 打开后台控制台")
-        act_feedback = menu.addAction("本机反馈记录…")
+        act_sleep = menu.addAction(tr('💤 休眠回托盘 (关闭麦克风与录屏)'))
+        act_draw = menu.addAction(tr('✏️ Экранная кисть - красная ручка (Alt+D)'))
+        act_center = menu.addAction(tr('🎯 回到顶部居中'))
+        act_console = menu.addAction(tr('📊 打开后台控制台'))
+        act_feedback = menu.addAction(tr('本机反馈记录…'))
+        self._add_language_menu(menu)
         menu.addSeparator()
-        act_tts = menu.addAction("🔊 关闭语音播报(切回静音)" if self.worker.voice_reply_enabled else "🔇 开启语音播报(默认静音)")
-        act_duplex = menu.addAction("🎧 关闭耳机模式" if self.worker.duplex_always_listen else "🎧 开启耳机模式(边听边问)")
-        act_lanes = menu.addAction(f"🔀 自动并发上限：{self.worker.max_lanes} 路 → 调整(8/6/4/2)")
+        act_tts = menu.addAction(tr('🔊 关闭语音播报(切回静音)') if self.worker.voice_reply_enabled else tr('🔇 开启语音播报(默认静音)'))
+        act_duplex = menu.addAction(tr('🎧 关闭耳机模式') if self.worker.duplex_always_listen else tr('🎧 开启耳机模式(边听边问)'))
+        act_lanes = menu.addAction(f"{tr('🔀 自动并发上限：')}{self.worker.max_lanes}{tr(' 路 → 调整(8/6/4/2)')}")
         act_listen = menu.addAction(
-            {"smart": "🧠 触发：智能辨别 → 切唤醒词", "wake": "🔔 触发：唤醒词 → 切自由全听", "always": "⚡ 触发：自由全听 → 切智能辨别"}[self.worker.listen_mode]
+            {"smart": tr('🧠 触发：智能辨别 → 切唤醒词'), "wake": tr('🔔 触发：唤醒词 → 切自由全听'), "always": tr('⚡ 触发：自由全听 → 切智能辨别')}[self.worker.listen_mode]
         )
-        act_vp = menu.addAction(f"🔐 自适应声纹({self.worker.edge_asr.voiceprint.status_label}) · 点击开关")
-        act_ann = menu.addAction("🎯 切回实控电脑" if self.worker.annotate_only else "⭕ 仅画圈指路 (不碰鼠标)")
-        act_safe = menu.addAction("🛡️ 切回智能安全" if self.worker.safety_mode == "strict" else "🛡️ 切为每步确认")
+        act_vp = menu.addAction(f"{tr('🔐 自适应声纹(')}{self.worker.edge_asr.voiceprint.status_label}{tr(') · 点击开关')}")
+        act_ann = menu.addAction(tr('🎯 切回实控电脑') if self.worker.annotate_only else tr('⭕ 仅画圈指路 (不碰鼠标)'))
+        act_safe = menu.addAction(tr('🛡️ 切回智能安全') if self.worker.safety_mode == "strict" else tr('🛡️ 切为每步确认'))
         act_admin = None
         if not is_client_admin():
-            act_admin = menu.addAction("🛡️ 以管理员身份重启（支持控制管理员窗口）")
+            act_admin = menu.addAction(tr('🛡️ 以管理员身份重启（支持控制管理员窗口）'))
         menu.addSeparator()
-        act_quit = menu.addAction("✕ 退出 QwenDive")
+        act_quit = menu.addAction(tr('✕ 退出 QwenDive'))
 
         chosen = menu.exec_(gpos)
         if chosen == act_sleep:
@@ -2829,9 +2906,9 @@ class QwenDiveHeadUnit(QtWidgets.QWidget):
                 if rc > 32:
                     self.quit_app()
                 else:
-                    self.console.append_log("⚠️ 已取消管理员权限提权（普通权限无法点击管理员运行的窗口）。")
+                    self.console.append_log(tr('⚠️ 已取消管理员权限提权（普通权限无法点击管理员运行的窗口）。'))
             except Exception as e:
-                self.console.append_log(f"⚠️ 提权重启失败：{e}")
+                self.console.append_log(f"{tr('⚠️ 提权重启失败：')}{e}")
 
         # Let the context/tray menu finish closing before showing Windows UAC secure desktop
         QtCore.QTimer.singleShot(60, _do_launch)
@@ -2869,10 +2946,10 @@ class QwenDiveHeadUnit(QtWidgets.QWidget):
         self.overlay.set_rms(r)
 
     def _on_approval(self, summary: str):
-        self.approval_lbl.setText(f"确认：{summary[:20]}？")
+        self.approval_lbl.setText(f"{tr('确认：')}{summary[:20]}？")
         self.approval_bar.show()
         self._sync_height_only()
-        self.console.append_log(f"[安全确认] {summary}")
+        self.console.append_log(f"{tr('[安全确认] ')}{summary}")
 
     def _hide_approval(self):
         self.approval_bar.hide()
@@ -2884,7 +2961,7 @@ class QwenDiveHeadUnit(QtWidgets.QWidget):
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="QwenDive (千跃) — Full-Duplex Edge-Speech + Qwen4 Desktop Co-Pilot")
+    ap = argparse.ArgumentParser(description=tr('QwenDive (千跃) — Full-Duplex Edge-Speech + Qwen4 Desktop Co-Pilot'))
     ap.add_argument(
         "--server",
         default=os.environ.get("QWENDIVE_SERVER", "wss://127.0.0.1:8151/ws/skydive-native"),

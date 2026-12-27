@@ -1,4 +1,6 @@
 """No desktop input is emitted, even in the Windows integration tests."""
+import os
+os.environ.setdefault("QWENDIVE_LANG", "zh")  # error texts asserted below are the Chinese source strings
 import sys
 import threading
 import unittest

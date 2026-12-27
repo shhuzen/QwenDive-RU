@@ -12,6 +12,11 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 
 if __package__:
+    from .i18n import tr  # noqa: E402
+else:
+    from i18n import tr  # noqa: E402
+
+if __package__:
     from .launch_intent import is_app_name
 else:
     from launch_intent import is_app_name
@@ -27,14 +32,14 @@ class LaunchResult:
     def message(self) -> str:
         if self.status == "ambiguous":
             if self.candidates == (self.name,):
-                return f"找到多个同名的{self.name}，请在开始菜单中选择。"
-            return f"找到相似应用 {'、'.join(self.candidates)}。请说“打开”加完整名称。"
+                return f"{tr('找到多个同名的')}{self.name}{tr('，请在开始菜单中选择。')}"
+            return f"{tr('找到相似应用 ')}{'、'.join(self.candidates)}{tr('。请说“打开”加完整名称。')}"
         return {
-            "launched": f"已请求启动{self.name}。",
-            "not_found": f"开始菜单中没找到{self.name}。请核对应用名称。",
-            "unavailable": "暂时无法读取开始菜单，请稍后重试。",
-            "blocked": "请只提供本机应用名称。",
-            "failed": f"未能启动{self.name}，请检查应用是否仍可用。",
+            "launched": f"{tr('已请求启动')}{self.name}。",
+            "not_found": f"{tr('开始菜单中没找到')}{self.name}{tr('。请核对应用名称。')}",
+            "unavailable": tr('暂时无法读取开始菜单，请稍后重试。'),
+            "blocked": tr('请只提供本机应用名称。'),
+            "failed": f"{tr('未能启动')}{self.name}{tr('，请检查应用是否仍可用。')}",
         }[self.status]
 
 

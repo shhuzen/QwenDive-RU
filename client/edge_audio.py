@@ -13,15 +13,25 @@
 """
 from __future__ import annotations
 
+import json
+import os
 import re
+import subprocess
+import tempfile
 import threading
 import time
+import wave
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+if __package__:
+    from .i18n import tr  # noqa: E402
+else:
+    from i18n import tr  # noqa: E402
 
 if __package__:
     from .config import MODELS_DIR, SENSEVOICE_DIR
@@ -156,10 +166,10 @@ class AdaptiveVoiceprintLock:
     @property
     def status_label(self) -> str:
         if not self.enabled:
-            return "已暂停"
+            return tr('已暂停')
         if self._owner_emb is not None:
-            return f"自适应已锁定({self._samples_seen}样本)"
-        return f"自动学习中({len(self._seed_embs)}/2)"
+            return f"{tr('自适应已锁定(')}{self._samples_seen}{tr('样本)')}"
+        return f"{tr('自动学习中(')}{len(self._seed_embs)}/2)"
 
     def load_profile(self) -> bool:
         if self.profile_path.exists():
@@ -283,6 +293,8 @@ class AdaptiveVoiceprintLock:
 class LocalSenseVoiceEngine:
     """On-Device Streaming SenseVoice-Small int8 ASR + AED + SER + Adaptive 3-Zone CAM++ Voiceprint."""
 
+    engine_name = "SenseVoice-int8"
+
     def __init__(self, model_dir: Path = SENSEVOICE_DIR):
         self.model_dir = model_dir
         self._lock = threading.Lock()
@@ -375,6 +387,201 @@ class LocalSenseVoiceEngine:
             is_non_speech_event=non_speech,
             embedding=emb,
         )
+
+
+def _first_existing_path(candidates: list[str | None]) -> Path | None:
+    for raw in candidates:
+        if not raw:
+            continue
+        p = Path(raw).expanduser()
+        if p.is_file():
+            return p
+    return None
+
+
+def _resolve_transcribe_cli() -> Path | None:
+    return _first_existing_path([
+        os.environ.get("QWENDIVE_TRANSCRIBE_CLI"),
+        str(MODELS_DIR / "transcribe-cli.exe"),
+        str(MODELS_DIR / "bin" / "transcribe-cli.exe"),
+        r"S:\tools\transcribe-cli\transcribe-cli.exe",
+        r"S:\llm-builds\_src\transcribe.cpp\build\bin\Release\transcribe-cli.exe",
+    ])
+
+
+def _resolve_gigaam_model() -> Path | None:
+    return _first_existing_path([
+        os.environ.get("QWENDIVE_GIGAAM_MODEL"),
+        str(MODELS_DIR / "gigaam-v4"),
+        str(MODELS_DIR / "gigaam-v4-rnnt" / "gigaam-v4-e2e-rnnt-Q8_0.gguf"),
+        r"S:\tools\tinyasr-gguf\gigaam-v4-e2e-rnnt-Q8_0.gguf",
+    ])
+
+
+class LocalGigaAMEngine:
+    """Russian-first edge ASR: GigaAM v4 E2E-RNNT (Q8_0) via transcribe.cpp CLI + adaptive CAM++ voiceprint.
+
+    SenseVoice-Small does not know Russian, so for RU UI/voice we run the same
+    GigaAM v4 model Hex uses through the transcribe-cli binary (mmap model,
+    ~20 ms load, ~30x realtime on CPU). Each utterance is written to a
+    temporary 16 kHz PCM WAV and transcribed in ``--batch-jsonl`` mode.
+    """
+
+    engine_name = "GigaAM v4"
+
+    def __init__(self, model_path: Path | None = None, cli_path: Path | None = None):
+        self.voiceprint = AdaptiveVoiceprintLock()
+        self._lock = threading.Lock()
+        self._seq = 0
+        self.model_path = model_path or _resolve_gigaam_model()
+        self.cli_path = cli_path or _resolve_transcribe_cli()
+        self._tmp_dir = Path(tempfile.gettempdir()) / "qwendive-asr"
+        self._warm_started = False
+        if self.ready:
+            self._tmp_dir.mkdir(parents=True, exist_ok=True)
+            threading.Thread(target=self._warmup, name="GigaAMWarmup", daemon=True).start()
+
+    @property
+    def ready(self) -> bool:
+        return bool(self.model_path and self.model_path.is_file()
+                    and self.cli_path and self.cli_path.is_file())
+
+    def _write_wav(self, path: Path, audio_f32: np.ndarray, sample_rate: int) -> None:
+        audio = np.asarray(audio_f32, dtype=np.float32).reshape(-1)
+        if sample_rate != 16000 and audio.size > 1:
+            n_out = max(1, int(round(audio.size * 16000.0 / sample_rate)))
+            audio = np.interp(
+                np.linspace(0.0, audio.size - 1.0, n_out),
+                np.arange(audio.size, dtype=np.float64),
+                audio.astype(np.float64),
+            ).astype(np.float32)
+        pcm = np.clip(audio * 32767.0, -32768.0, 32767.0).astype("<i2")
+        with wave.open(str(path), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(16000)
+            wf.writeframes(pcm.tobytes())
+
+    def _run_cli(self, wav_path: Path, list_path: Path) -> str:
+        list_path.write_text(str(wav_path) + "\n", encoding="utf-8")
+        cmd = [
+            str(self.cli_path), "-q", "-m", str(self.model_path),
+            "--batch", str(list_path), "--batch-jsonl", "--timestamps", "none",
+        ]
+        flags = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
+        proc = subprocess.run(
+            cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            creationflags=flags, timeout=60,
+        )
+        stdout = proc.stdout.decode("utf-8", "replace") if proc.stdout else ""
+        for line in reversed(stdout.splitlines()):
+            line = line.strip()
+            if not line.startswith("{"):
+                continue
+            try:
+                data = json.loads(line)
+            except ValueError:
+                continue
+            if "text" in data:
+                return str(data.get("text") or "")
+        return ""
+
+    def _warmup(self) -> None:
+        """Page the GGUF into the file cache once so the first real utterance is fast."""
+        if self._warm_started:
+            return
+        self._warm_started = True
+        try:
+            slug = f"warm_{os.getpid()}_{threading.get_ident()}"
+            wav_path = self._tmp_dir / f"{slug}.wav"
+            list_path = self._tmp_dir / f"{slug}.list"
+            self._write_wav(wav_path, np.zeros(8000, dtype=np.float32), 16000)
+            with self._lock:
+                self._run_cli(wav_path, list_path)
+            for p in (wav_path, list_path):
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
+        except Exception:
+            pass
+
+    def _clean_text(self, raw: str) -> str:
+        text = re.sub(r"\s+", " ", (raw or "").replace("\u2581", " ")).strip()
+        # GigaAM sometimes repeats a single token/punctuation chunk; keep normal punctuation.
+        text = re.sub(r"^[\s\-–—.,;:!?]+", "", text)
+        if re.fullmatch(r"[\W_]+", text or ""):
+            return ""
+        return text
+
+    def transcribe_and_verify(
+        self,
+        audio_f32: np.ndarray,
+        sample_rate: int = 16000,
+        is_partial: bool = False,
+    ) -> EdgeTranscript:
+        # Partials are skipped for GigaAM: spawning a CLI decode on every partial
+        # would add CPU load for ~200 ms of look-ahead that the gateway doesn't need.
+        if not self.ready or is_partial or audio_f32.size < 2400:
+            return EdgeTranscript(text="")
+
+        vp_pass, vp_zone, vp_score, vp_ms, emb = self.voiceprint.evaluate(audio_f32, sample_rate)
+
+        t0 = time.perf_counter()
+        raw_txt = ""
+        wav_path: Path | None = None
+        list_path: Path | None = None
+        try:
+            with self._lock:
+                self._seq += 1
+                slug = f"utt_{os.getpid()}_{self._seq}"
+                wav_path = self._tmp_dir / f"{slug}.wav"
+                list_path = self._tmp_dir / f"{slug}.list"
+                self._write_wav(wav_path, audio_f32, sample_rate)
+                raw_txt = self._run_cli(wav_path, list_path)
+        except Exception as e:
+            print(f"[GigaAM] decode failed: {e}", flush=True)
+            raw_txt = ""
+        finally:
+            for p in (wav_path, list_path):
+                if p is None:
+                    continue
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
+        asr_ms = (time.perf_counter() - t0) * 1000.0
+
+        clean = self._clean_text(raw_txt)
+        if is_junk_text(clean):
+            clean = ""
+        lang = "ru" if re.search(r"[\u0400-\u04FF]", clean) else ("en" if clean else "")
+
+        return EdgeTranscript(
+            text=clean,
+            lang=lang,
+            emotion="",
+            aed_tags=[],
+            asr_ms=asr_ms,
+            voiceprint_score=vp_score,
+            voiceprint_zone=vp_zone,
+            voiceprint_pass=vp_pass,
+            voiceprint_ms=vp_ms,
+            is_non_speech_event=False,
+            embedding=emb,
+        )
+
+
+def create_edge_asr_engine() -> Any:
+    """Pick the edge ASR engine: GigaAM v4 (ru-first) when available, else SenseVoice."""
+    mode = (os.environ.get("QWENDIVE_ASR", "auto") or "auto").strip().lower()
+    if mode in ("gigaam", "auto"):
+        engine = LocalGigaAMEngine()
+        if engine.ready:
+            return engine
+        if mode == "gigaam":
+            print("[EdgeASR] QWENDIVE_ASR=gigaam but transcribe-cli or GigaAM model is missing", flush=True)
+    return LocalSenseVoiceEngine()
 
 
 class LocalSileroVAD:

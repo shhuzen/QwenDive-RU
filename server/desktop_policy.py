@@ -9,20 +9,24 @@ from decimal import Decimal
 
 from client.launch_intent import parse_launch_goal, resolve_web_search, resolve_web_site
 from client.grounding import has_keypad
+from client.i18n import tr
 
 if __package__:
     from .utterance import parse_request
 else:
     from utterance import parse_request
 
-_ADDRESS = re.compile(r"地址|网址|搜索引擎|address|omnibox|urlbar|locationbar|editandsearch|search or", re.I)
+_ADDRESS = re.compile(r"地址|网址|搜索引擎|address|omnibox|urlbar|locationbar|editandsearch|search or|"
+                      r"адресн\w*|адрес\w*|поиск\w*|строка\s+поиска|строка\s+адреса", re.I)
 _BROWSER = re.compile(r"^(?:msedge|chrome|firefox|brave|opera|vivaldi|iexplore|browser)\.exe\b", re.I)
 _READ = {"wait", "annotate", "callout", "recall_memory"}
 _POINTER = {"click", "double_click", "right_click"}
 _ARITHMETIC = re.compile(
-    r"(?:请|帮我|给我|算一下|计算一下|计算|算算|算|输入|求|[\s，,])*"
-    r"([0-9]{1,12})\s*(加上?|减去?|乘以?|除以|[+*/×÷-])\s*([0-9]{1,12})"
-    r"(?:等于多少|是多少|等于几|[=？?。！!\s])*"
+    r"(?:(?:请|帮我|给我|算一下|计算一下|计算|算算|算|输入|求|[\s，,])|"
+    r"(?:(?:пожалуйста|посчитай(?:те)?|вычисли(?:те)?|сколько\s+будет|сколько|реши(?:те)?|[\s,])+))*"
+    r"([0-9]{1,12})\s*((?:加上?|减去?|乘以?|除以|[+*/×÷-])|"
+    r"(?:плюс|прибавить|минус|отнять|вычесть|умножить(?:\s+на)?|разделить(?:\s+на)?|делить(?:\s+на)?))\s*([0-9]{1,12})"
+    r"(?:(?:等于多少|是多少|等于几|[=？?。！!\s])|(?:(?:равно|будет|получится|итого|[=？?。!.\s])+))*"
 )
 
 
@@ -35,7 +39,20 @@ def simple_expression(text: str) -> tuple[str, str]:
     if not m:
         return "", ""
     a, op, b = m.groups()
-    op = {"加": "+", "减": "-", "乘": "*", "×": "*", "除": "/", "÷": "/"}.get(op[0], op)
+    mapped = {"加": "+", "减": "-", "乘": "*", "×": "*", "除": "/", "÷": "/"}
+    if op in mapped:
+        op = mapped[op]
+    elif op[:1] in mapped:
+        op = mapped[op[:1]]
+    low = op.lower()
+    if low.startswith("плюс") or low.startswith("прибавить"):
+        op = "+"
+    elif low.startswith(("минус", "отнять", "вычесть")):
+        op = "-"
+    elif low.startswith("умнож"):
+        op = "*"
+    elif low.startswith(("раздел", "делит")):
+        op = "/"
     if op == "/" and not int(b):
         return "", ""
     x, y = Decimal(a), Decimal(b)
@@ -52,7 +69,7 @@ def search_fields(ctx: dict) -> list[dict]:
         label = str(c.get("n", "")) + " " + str(c.get("aid", ""))
         if _BROWSER.match(ctx.get("foreground_title", "")) and c.get("doc") is not True:
             continue
-        if not _ADDRESS.search(label) and re.search(r"搜索|搜一搜|查找|search|find", label, re.I):
+        if not _ADDRESS.search(label) and re.search(r"搜索|搜一搜|查找|search|find|поиск|найти|искать", label, re.I):
             out.append(c)
     return out
 
@@ -105,48 +122,51 @@ def local_step(text: str, ctx: dict, launched: bool, scoped: bool) -> dict | Non
         if ws is not None:
             site_label, q, url, has_followup = ws
             return plan_action(
-                {"act": "open_app", "app": url, "label": f"{site_label}搜索:{q[:16]}"},
+                {"act": "open_app", "app": url, "label": tr("{site}搜索:{q}").format(site=site_label, q=q[:16])},
                 done=not has_followup,
-                speak=f"已打开{site_label}搜索{q[:12]}。" if not has_followup else "",
+                speak=tr("已打开{site}搜索{q}。").format(site=site_label, q=q[:12]) if not has_followup else "",
             )
     app, tail = parse_launch_goal(text)
     if app and not launched:
-        if re.search(r"(?:设置|settings)$", app, re.I):
+        if re.search(r"(?:设置|settings|настройк|параметр)$", app, re.I):
             return plan_action(
-                {"act": "system_op", "op": "settings", "value": app, "label": f"打开{app}"},
+                {"act": "system_op", "op": "settings", "value": app, "label": tr("打开{name}").format(name=app)},
                 done=not tail,
-                speak=f"已打开{app}。" if not tail else "",
+                speak=tr("已打开{name}。").format(name=app) if not tail else "",
             )
         site_url = resolve_web_site(app)
         if site_url:
             return plan_action(
-                {"act": "open_app", "app": site_url, "label": f"打开{app}"},
+                {"act": "open_app", "app": site_url, "label": tr("打开{name}").format(name=app)},
                 done=not tail,
-                speak=f"已打开{app}。" if not tail else "",
+                speak=tr("已打开{name}。").format(name=app) if not tail else "",
             )
-        return plan_action({"act": "open_app", "app": app, "label": f"打开{app}"},
-                           done=not tail, speak=f"已请求打开{app}。" if not tail else "")
+        return plan_action({"act": "open_app", "app": app, "label": tr("打开{name}").format(name=app)},
+                           done=not tail, speak=tr("已请求打开{name}。").format(name=app) if not tail else "")
     task = tail if launched and tail else text
     expr, _ = simple_expression(task)
     if has_keypad(ctx):
         if expr:
-            return plan_action({"act": "keypad", "text": expr, "label": "输入算式"},
-                               done=True, speak=f"已输入{expr}。")
+            return plan_action({"act": "keypad", "text": expr, "label": tr("输入算式")},
+                               done=True, speak=tr("已输入{expr}。").format(expr=expr))
         # Unknown speech between two operands is not permission to guess a key.
         if re.fullmatch(r"(?:请|帮我|给我|算一下|计算一下|计算|算算|算|求|[\s，,])*"
-                        r"\d{1,12}\s*[^0-9\s]{1,4}\s*\d{1,12}[？?。！!\s]*", task):
+                        r"\d{1,12}\s*[^0-9\s]{1,4}\s*\d{1,12}[？?。！!\s]*|"
+                        r"(?:пожалуйста|посчитай|сколько\s+будет|сколько|вычисли)?\s*"
+                        r"\d{1,12}\s*[^0-9\s]{1,12}\s*\d{1,12}[?？。.!]*", task, re.I):
             return {"addressed": True, "sensitive": False, "done": True, "actions": [],
-                    "speak": "这条算式没听清，请再说一遍数字和运算符。"}
+                    "speak": tr("这条算式没听清，请再说一遍数字和运算符。")}
     term = search_term(task)
     candidates = search_fields(ctx)
     if (scoped and term and len(candidates) == 1 and len(term) <= 160
-            and not re.search(r"[\n\r，,；;]|然后|接着|并且|再点|再打开|并打开|并播放|and then", term, re.I)):
+            and not re.search(r"[\n\r，,；;]|然后|接着|并且|再点|再打开|并打开|并播放|and then|"
+                              r"потом|затем|и\s+откр|и\s+нажм|и\s+перейд|и\s+включ|после\s+этого", term, re.I)):
         c = candidates[0]
         return {"addressed": True, "done": True, "sensitive": False,
-                "speak": f"已在当前页面搜索{term[:12]}。", "actions": [
-            {"act": "click", "target_id": c["id"], "label": "选择搜索框"},
+                "speak": tr("已在当前页面搜索{q}。").format(q=term[:12]), "actions": [
+            {"act": "click", "target_id": c["id"], "label": tr("选择搜索框")},
             {"act": "type", "click_first": False, "text": term, "clear": True,
-             "press_enter": True, "label": "在当前页面搜索"},
+             "press_enter": True, "label": tr("在当前页面搜索")},
         ]}
     return None
 
