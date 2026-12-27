@@ -3,57 +3,60 @@
 <p align="center">
   <a href="https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8"><img src="assets/model-weights.svg" height="24" alt="Hugging Face · Qwen4-35B-A3B-FP8"></a>
   <a href="https://www.bilibili.com/video/BV19vSJz9ERh"><img src="assets/bilibili.svg" height="24" alt="Bilibili Demo"></a>
-  <img src="assets/lang-en-active.svg" height="24" alt="English">
+  <img src="assets/lang-ru-active.svg" height="24" alt="Русский">
   <a href="README_zh.md"><img src="assets/lang-zh.svg" height="24" alt="简体中文"></a>
 </p>
 
-> **Русская версия** — QwenDive полностью русифицирован: интерфейс, понимание русской речи, русские ответы модели и голосовой движок **GigaAM v4** (121–188 мс). Язык переключается в трее (RU/ZH). Подробности: [CHANGELOG-RU.md](CHANGELOG-RU.md).
+# QwenDive - русская версия
 
-**QwenDive is a Windows copilot you can interrupt.** Press `Alt+D`, circle a button, and ask what it does. QwenDive shows an explanation beside it. While a task runs, you can correct the target, say stop, or queue the next step.
+**QwenDive - Windows-копайлот, который можно перебивать.** Нажми `Alt+D`, обведи любую кнопку и спроси, что она делает, - объяснение появится рядом. Пока идёт задача, можно поправлять цель, говорить «стоп» или ставить следующий шаг в очередь.
 
-| Advantage | How it works |
+Эта сборка полностью русифицирована: интерфейс, понимание русской речи, русские ответы модели и голосовой движок **GigaAM v4**. Язык переключается в трее (RU/ZH), выбор сохраняется. Китайская и английская версии сохранены полностью.
+
+| Приёмущество | Как это работает |
 | --- | --- |
-| Talk while it works | On-device recognition keeps listening in Chinese and English with mid-sentence partial prefill, auto-scaling up to 8 parallel inference lanes (`QWENDIVE_MAX_LANES`), and shared cross-lane context (`SharedDuplexContext`), so you can ask new questions while another task acts or streams. |
-| Windows power-user OS interface | High-level semantic primitives (`click_text` via built-in Windows WinRT OCR, `window_op`, `browser_op`, `system_op` / `ms-settings:*`), local Start Menu app discovery, dynamic per-app Windows skill playbooks, Alt+Tab-grade foreground activation, and UIPI detection with one-click UAC elevation — teaching unmodified open-weight VLMs to operate Windows reliably. |
-| Skip the model for everyday actions | Windows handles shortcuts such as opening local apps/websites, Calculator keypad entry, volume, settings URIs, and scrolling locally. |
-| Point to a control | Qwen4 combines 1080p video with the Windows UI Automation tree and native WinRT OCR word-span grounding. Video and control use separate WSS connections on one TCP port, 8151. |
-| Continuous input & drag | Bounded keyboard/mouse holds, smooth drag, and relative mouse motion with automatic focus-loss, timeout, and emergency key release. |
+| Говори, пока он работает | Распознавание идёт на устройстве (русский - GigaAM v4, 121-188 мс на фразе; китайский/английский - SenseVoice) с предиктивным заполнением середины фразы и автоматическим масштабированием до 8 параллельных лейнов вывода (`QWENDIVE_MAX_LANES`) и общим контекстом между ними (`SharedDuplexContext`) - можно задавать новые вопросы, пока другая задача выполняется. |
+| Мощное управление Windows | Высокоуровневые примитивы (`click_text` через встроенный WinRT OCR, `window_op`, `browser_op`, `system_op` / `ms-settings:*`), локальный каталог приложений Пуска, динамические скиллы под каждое приложение, активация окна уровня Alt+Tab, детекция UIPI и элевация UAC в один клик. |
+| Бытовые действия без модели | Windows сам обрабатывает шорткаты: запуск локальных приложений и сайтов, ввод в калькуляторе, громкость, настройки, прокрутка - за миллисекунды, локально. |
+| Указывай на элемент | Qwen4 объединяет видео 1080p с деревом Windows UI Automation и пословной привязкой WinRT OCR. Видео и управление идут по отдельным WSS-соединениям на одном порту 8151. |
+| Непрерывный ввод и перетаскивание | Ограниченные удержания клавиш/мыши, плавный drag, относительное движение мыши, авторазмыкание при потере фокуса, таймауты и аварийный сброс клавиш. |
 
-**Feedback & regression harness** Right-click the orb or tray icon and open *Local Feedback* to record failures or spoken corrections, inspect recurring issue categories, and export sanitized drafts without raw user payloads. See [docs/DESKTOP_FEEDBACK_zh.md](docs/DESKTOP_FEEDBACK_zh.md).
+## Что нового в русской версии (декабрь 2026)
 
-**Privacy** The client starts asleep in the tray. When awake, it streams the screen to your gateway. Microphone audio stays on your PC. Model requests include transcripts, window and control details, speaker scores, and a summary of recent activity.
+Полный список изменений - в [CHANGELOG-RU.md](CHANGELOG-RU.md). Коротко:
 
-[Callout preview](assets/callout_preview.png) · [Architecture and benchmarks (Chinese)](docs/ARCHITECTURE.md) · [Multi-lane full-duplex](docs/FULL_DUPLEX.md) · [Timed & relative input](docs/INPUT.md) · [MIT license](LICENSE)
+- **Голосовой движок GigaAM v4** - русская речь распознаётся полностью локально за 121-188 мс, дословно, включая разговорные фразы. SenseVoice остаётся резервом (`QWENDIVE_ASR=gigaam|sensevoice|auto`).
+- **Русские ответы модели** - языковая директива в промпте gateway: Qwen4 пишет все строки для пользователя (`speak`, `explanation`, `plan`, подписи действий) по-русски.
+- **Русское понимание речи (RU NLU)** - стоп-слова («стоп», «хватит», «отмена»), подтверждения («да»/«нет»), запуск приложений, поиск, арифметика («сколько будет 2 плюс 2»), настройки Windows, шорткаты - всё локально, без обращения к модели.
+- **Переключатель RU/ZH в трее** - выбор сохраняется в `~/.qwendive/settings.json`, каталог переводов - 300+ строк.
+- **Исправлен цикл «Переподключение...»** - русский текст в логах ронял WebSocket-обработчик (cp1252); stdout принудительно переведён в UTF-8.
+- **145 автотестов зелёные**, добавлен `tests/test_i18n.py`.
 
-## What's New in [v0.2.0](https://github.com/SSS-Sunshine/QwenDive/releases/tag/v0.2.0)
+Из upstream [v0.2.0](https://github.com/SSS-Sunshine/QwenDive/releases/tag/v0.2.0): автомасштабирование 2-8 лейнов с общим контекстом, OS-интерфейс без дообучения (`click_text` через WinRT OCR, `window_op`, `browser_op`, `system_op`), надёжная активация окон, UIPI-детекция с элевацией в один клик, локальный фидбек-харнесс.
 
-- **Auto-scaling 8-lane full-duplex & shared context**: scales concurrent inference lanes (`2–8`) automatically on demand with `SharedDuplexContext`, mid-sentence speculative prefill, and improved dictation/steering vs parallel-QA routing.
-- **Windows power-user OS interface (zero fine-tuning)**: adds `click_text` (built-in Windows WinRT OCR word-span centering for visual-only UIs), `window_op`, `browser_op`, `system_op` (`ms-settings:*`, 64-bit safe clipboard, Explorer paths), and Prefix-Cache-friendly dynamic per-app skill playbooks.
-- **Reliable Windows control**: Alt+Tab-grade foreground window activation (filters DWM-cloaked / WebView2 helper windows), UIPI elevated-window detection with one-click UAC elevation, local app catalog discovery, and an on-device feedback harness (137 automated tests passing on Windows & Linux).
+## Производительность
 
-## Performance
+В тестах проекта распознавание занимало **80-240 мс** на CPU ноутбука; тёплый шаг планирования на 1080p - **550-1100 мс** на двух RTX 4090. В этой сборке русский голос (GigaAM v4) замерен на живом микрофоне: **121-188 мс** на фразу (Ryzen 5 7500F, ядро CPU). Это измерения отдельных этапов - сеть и сложность задачи тоже влияют на время ответа.
 
-In project tests, transcription took **80–240 ms** on a Windows laptop CPU. A warm 1080p planning step took **550–1,100 ms** on two 48 GB RTX 4090 GPUs. These are per-stage measurements. Network and task complexity also affect response time.
+## Быстрый старт
 
-## Quick start
-
-Clone the repository on both machines and run the following steps from the project root with Python 3.10–3.12.
+Клонируй репозиторий на обеих машинах и выполняй шаги из корня проекта (Python 3.10-3.12).
 
 ```bash
-git clone https://github.com/SSS-Sunshine/QwenDive.git
-cd QwenDive
+git clone https://github.com/shhuzen/QwenDive-RU.git
+cd QwenDive-RU
 ```
 
-### Linux server
+### Сервер (Linux)
 
-Install a Qwen4-compatible vLLM separately. The launcher loads weights from [Hugging Face](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8) by default. Set `MODEL_PATH` to use a local copy.
+Отдельно установи vLLM, совместимый с Qwen4. По умолчанию веса грузятся с [Hugging Face](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8); для локальной копии задай `MODEL_PATH`.
 
 ```bash
 cp .env.example .env
-# Set a strong random QWENDIVE_TOKEN in .env
+# Задай надёжный случайный QWENDIVE_TOKEN в .env
 pip install -r requirements-server.txt
 ./server/scripts/serve_qwen4_vlm.sh 0,1 8145 2 32768
-# Start the gateway in a second terminal from the repository root
+# Gateway - во втором терминале из корня репозитория
 ./server/scripts/start_gateway.sh 8151 0.0.0.0
 ```
 
@@ -61,25 +64,28 @@ pip install -r requirements-server.txt
 
 ```powershell
 Copy-Item .env.example .env
-# In .env, replace YOUR_SERVER_HOST and set the same QWENDIVE_TOKEN
+# В .env замени YOUR_SERVER_HOST и задай тот же QWENDIVE_TOKEN
+# Для локальной модели: QWENDIVE_VLLM_URL=http://127.0.0.1:1234/v1
 pip install -r requirements-client.txt
 winget install Gyan.FFmpeg
 python scripts/download_models.py
 .\client\start_qwendive.bat
 ```
 
-Click the tray icon to wake or sleep. Right-click for listening and approval settings. Press `Esc` to clear annotations or stop an action, or move the pointer to the top-left corner to stop.
+Для русской сборки добавь в `.env`: `QWENDIVE_LANG=ru`, `QWENDIVE_ASR=gigaam`, путь к модели GigaAM в `QWENDIVE_GIGAAM_MODEL`.
 
-## Acknowledgments
+Клик по иконке в трее - пробуждение/сон. Правый клик - настройки прослушивания и подтверждений, переключение языка RU/ZH. `Esc` - убрать аннотации или остановить действие; уведи курсор в левый верхний угол - стоп.
 
-Qwen · vLLM · XGrammar · sherpa-onnx · SenseVoice · Silero VAD · 3D-Speaker · OpenAI Skydive · MiniSkydive · OpenSkydive · FlashCUA · Agent S2 · StructAgent
+## Благодарности
+
+Qwen · vLLM · XGrammar · GigaAM (Сбер) · sherpa-onnx · SenseVoice · Silero VAD · 3D-Speaker · OpenAI Skydive · MiniSkydive · OpenSkydive · FlashCUA · Agent S2 · StructAgent
 
 ## Star History
 
 <a href="https://star-history.com/#SSS-Sunshine/QwenDive&Date">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=SSS-Sunshine/QwenDive&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=SSS-Sunshine/QwenDive&type=Date" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=SSS-Sunshine/QwenDive&type=Date" />
- </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=SSS-Sunshine/QwenDive&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=SSS-Sunshine/QwenDive&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=SSS-Sunshine/QwenDive&type=Date" />
+  </picture>
 </a>
