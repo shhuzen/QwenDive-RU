@@ -1,0 +1,104 @@
+﻿{
+ "shift": [
+  "qwendive_app.py:115"
+ ],
+ "ctrl": [
+  "qwendive_app.py:115"
+ ],
+ "control": [
+  "qwendive_app.py:115"
+ ],
+ "Reliably bring a window to foreground on Windows 10/11 even from a background tray/overlay process.": [
+  "qwendive_app.py:216"
+ ],
+ "QwenDive": [
+  "qwendive_app.py:317",
+  "qwendive_app.py:1134",
+  "qwendive_app.py:2166",
+  "qwendive_app.py:2437"
+ ],
+ "Program Manager": [
+  "qwendive_app.py:317"
+ ],
+ "Default IME": [
+  "qwendive_app.py:317"
+ ],
+ "left": [
+  "qwendive_app.py:465",
+  "qwendive_app.py:577",
+  "qwendive_app.py:850"
+ ],
+ ") or a.get(": [
+  "qwendive_app.py:671",
+  "qwendive_app.py:671"
+ ],
+ "launched": [
+  "qwendive_app.py:696"
+ ],
+ ": False, ": [
+  "qwendive_app.py:697"
+ ],
+ ": result.message, ": [
+  "qwendive_app.py:697"
+ ],
+ "title": [
+  "qwendive_app.py:742",
+  "qwendive_app.py:1134",
+  "qwendive_app.py:1300",
+  "qwendive_app.py:1339",
+  "qwendive_app.py:2166"
+ ],
+ "label": [
+  "qwendive_app.py:742",
+  "qwendive_app.py:759",
+  "qwendive_app.py:1107",
+  "qwendive_app.py:1254",
+  "qwendive_app.py:2160"
+ ],
+ "text": [
+  "qwendive_app.py:759"
+ ],
+ "QwenDive-Overlay": [
+  "qwendive_app.py:1007"
+ ],
+ "circle": [
+  "qwendive_app.py:1101"
+ ],
+ "Microsoft YaHei UI": [
+  "qwendive_app.py:1293",
+  "qwendive_app.py:2355",
+  "qwendive_app.py:2537",
+  "qwendive_app.py:2758"
+ ],
+ "BackgroundSubtask": [
+  "qwendive_app.py:1547"
+ ],
+ "plan": [
+  "qwendive_app.py:1547"
+ ],
+ "launch": [
+  "qwendive_app.py:1800"
+ ],
+ "acting": [
+  "qwendive_app.py:1805"
+ ],
+ "shortcut": [
+  "qwendive_app.py:1808"
+ ],
+ "listening": [
+  "qwendive_app.py:1810",
+  "qwendive_app.py:2699"
+ ],
+ "ambiguous": [
+  "qwendive_app.py:2222"
+ ],
+ "strict": [
+  "qwendive_app.py:2776"
+ ],
+ "--wake": [
+  "qwendive_app.py:2898"
+ ],
+ "Wake immediately instead of starting in tray standby": [
+  "qwendive_app.py:2898"
+ ]
+}

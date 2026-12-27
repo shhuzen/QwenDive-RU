@@ -115,7 +115,7 @@ class FeedbackDialog(Qt.QDialog):
         text = self.preview.toPlainText()
         if text:
             Qt.QApplication.clipboard().setText(text)
-            self.status.setText("已复制草稿，可手动粘贴到 GitHub Issue。")
+            self.status.setText("Черновик скопирован — можно вставить в GitHub Issue вручную.")
 
     def _clear(self):
         if Qt.QMessageBox.question(self, "清空反馈", "清空本机全部反馈记录？此操作无法撤销。",

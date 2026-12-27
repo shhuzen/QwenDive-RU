@@ -266,7 +266,7 @@ def focus_open_window(query: str, *, exact: bool = False) -> tuple[bool, str]:
     """Bring ANY already-open/minimized Windows desktop app to foreground in ~5 ms by process name OR title!"""
     q = (query or "").strip().lower()
     if not q:
-        return False, "空窗口名"
+        return False, "пустое имя окна"
     # Normalize common aliases / ASR spellings
     q_norm = re.sub(r"[\s\-_\.]+", "", q)
     alias_map = {
@@ -339,7 +339,7 @@ def focus_open_window(query: str, *, exact: bool = False) -> tuple[bool, str]:
         pass
 
     if not matches:
-        return False, f"未找到已打开窗口:{query}"
+        return False, f"не найдено открытое окно:{query}"
     matches.sort(key=lambda x: x[0], reverse=True)
     last_hwnd = matches[0][1]
     try:
@@ -348,10 +348,10 @@ def focus_open_window(query: str, *, exact: bool = False) -> tuple[bool, str]:
             if _activate_hwnd(hwnd):
                 return True, desc
         if is_uipi_blocked(last_hwnd):
-            return False, "目标窗口以管理员权限运行，请点托盘「以管理员身份重启」后再切换"
-        return False, "窗口未切换到前台"
+            return False, "целевое окно запущено с правами админа — перезапустите QwenDive «от админа» в трее"
+        return False, "окно не переключилось на передний план"
     except Exception as e:
-        return False, f"切换窗口失败:{e}"
+        return False, f"переключение окна не удалось:{e}"
 
 
 def get_window_context(include_uia: bool = False) -> dict[str, Any]:
@@ -405,7 +405,7 @@ def _inject(count: int, inputs: Any) -> None:
     sent = user32.SendInput(count, inputs, ctypes.sizeof(INPUT))
     if sent != count:
         admin = is_client_admin()
-        raise OSError(f"SendInput {sent}/{count}，客户端管理员权限={admin}。请检查目标窗口权限及输入限制。")
+        raise OSError(f"SendInput {sent}/{count}，права админа клиента={admin}。Проверьте права целевого окна и ограничения ввода。")
 
 
 _k32_err = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -524,7 +524,7 @@ def move_cursor_smooth(tx: int, ty: int, steps: int = 5) -> None:
     sw, sh = get_screen_size()
     for i in range(1, steps + 1):
         if is_failsafe_corner():
-            raise RuntimeError("已急停 (鼠标移至左上角)")
+            raise RuntimeError("аварийная остановка (мышь в левом верхнем углу)")
         px = int(sx + (tx - sx) * (i / steps))
         py = int(sy + (ty - sy) * (i / steps))
         nx = int(px * 65535 / max(1, sw - 1))
@@ -536,7 +536,7 @@ def move_cursor_smooth(tx: int, ty: int, steps: int = 5) -> None:
 def press_hotkey(keys: list[str]) -> None:
     vks = [VK_MAP[k.lower().strip()] for k in keys if k.lower().strip() in VK_MAP]
     if not vks or len(vks) != len(keys):
-        raise ValueError("无法识别快捷键")
+        raise ValueError("не удалось распознать горячую клавишу")
     pressed = []
     try:
         for vk in vks:
@@ -598,11 +598,11 @@ def execute_action_batch(
     deadline = start + budget_ms / 1000
     lock_wait = min(0.35, max(0.0, deadline - time.monotonic()))
     if not _input_lock.acquire(timeout=lock_wait):
-        return {"ok": False, "error": "已有操作正在执行"}
+        return {"ok": False, "error": "операция уже выполняется"}
     try:
         planned_ms = sum(duration_ms(str(a.get("act", "")).lower(), a) for a in actions)
         if time.monotonic() + planned_ms / 1000 >= deadline:
-            raise ValueError(f"输入批次预计耗时 {planned_ms}ms，剩余时间不足，请拆分动作")
+            raise ValueError(f"пакет ввода займёт ~{planned_ms}ms, времени не хватает — разбейте действие")
         gestures = Gestures(
             abort_event, is_failsafe_corner, user32.GetForegroundWindow, VK_MAP,
             _send_vk, _button, lambda dx, dy: _send_mouse(MOUSEEVENTF_MOVE, dx, dy),
@@ -638,7 +638,7 @@ def _execute(
 
             check_target()
             if "target_id" in a and act != "click":
-                raise ValueError("只有单击支持指定控件")
+                raise ValueError("только клик поддерживает указанный элемент")
             if act in GESTURES:
                 gestures.run(act, a)
                 details.append(act)
@@ -649,7 +649,7 @@ def _execute(
                 act == "type" and a.get("click_first", True)
             ):
                 if "target_id" not in a and any(type(a.get(k)) is not int or not 0 <= a[k] <= 1000 for k in ("x", "y")):
-                    raise ValueError("缺少有效的目标坐标")
+                    raise ValueError("нет корректных целевых координат")
             px = min(sw - 1, round(a.get("x", 0) * sw / 1000))
             py = min(sh - 1, round(a.get("y", 0) * sh / 1000))
 
@@ -687,7 +687,7 @@ def _execute(
                     pass
                 if app_spec.lower().startswith(("https://", "http://")):
                     if not launch_known_app(app_spec):
-                        raise ValueError("网址无效")
+                        raise ValueError("неверный адрес")
                     details.append("open:web")
                 else:
                     focused, desc = focus_open_window(app_spec, exact=False)
@@ -713,7 +713,7 @@ def _execute(
                         break
                 if not launch_hwnd:
                     # If the newly launched app/tab opened in the background, actively pull it to foreground!
-                    pull_q = "浏览器" if app_spec.lower().startswith(("http://", "https://")) else app_spec
+                    pull_q = "браузер" if app_spec.lower().startswith(("http://", "https://")) else app_spec
                     ok_pull, _ = focus_open_window(pull_q, exact=False)
                     if ok_pull:
                         launch_hwnd = str(user32.GetForegroundWindow() or 0)
@@ -724,7 +724,7 @@ def _execute(
                 # Physical keystrokes for an observed numeric keypad. No arbitrary hotkeys.
                 value = a.get("text", "")
                 if not re.fullmatch(r"[0-9]{1,12}[+*/-][0-9]{1,12}", value):
-                    raise ValueError("算式格式无效")
+                    raise ValueError("неверный формат выражения")
                 operators = {"+": 0x6B, "-": 0x6D, "*": 0x6A, "/": 0x6F}
                 QwenDiveWorker._clear_keypad(check_target)
                 gestures.pause(0.025, watch_focus=False)
@@ -739,7 +739,7 @@ def _execute(
                 details.append("keypad")
             elif act == "bg_subtask":
                 cmd = str(a.get("cmd", "")).strip()
-                title = str(a.get("title") or a.get("label") or "后台子任务")[:36]
+                title = str(a.get("title") or a.get("label") or "фоновая подзадача")[:36]
                 if cmd and subtask_runner is not None:
                     tid = subtask_runner.submit_shell(title=title, command=cmd)
                     details.append(f"bg_subtask:{title}({tid})")
@@ -749,7 +749,7 @@ def _execute(
                     mins = a.get("minutes")
                     hits = memory.search(query=q, minutes_ago=float(mins) if mins else None, limit=5)
                     summary = "; ".join(f"[{h['time_str'][11:16]} {h['fg_window'][:14]}] {h['user_text'][:28]}" for h in hits)
-                    extra_notes.append(summary or "无匹配记录")
+                    extra_notes.append(summary or "нет совпавших записей")
                     details.append(f"recall:{len(hits)}")
             elif act == "wait":
                 ms = duration_ms(act, a)
@@ -758,7 +758,7 @@ def _execute(
             elif act == "click_text":
                 query_txt = str(a.get("text") or a.get("label") or "").strip()
                 if not query_txt:
-                    raise ValueError("click_text 缺少目标文字")
+                    raise ValueError("click_text: целевой текст не найден")
                 occ = max(1, int(a.get("occurrence", 1) or 1))
                 hit_xy: tuple[int, int] | None = None
                 hit_src = "ocr"
@@ -791,7 +791,7 @@ def _execute(
                     hit_xy = (px, py)
                     hit_src = "coord_fallback"
                 if hit_xy is None:
-                    return {"ok": False, "error": f"屏幕上未识别到文字「{query_txt}」，请改用坐标点击"}
+                    return {"ok": False, "error": f"текст «{query_txt}» не распознан на экране — кликните по координатам"}
                 tx, ty = hit_xy
                 if is_uipi_blocked(_target_hwnd_for_point(tx, ty)):
                     return {
@@ -909,7 +909,7 @@ def _execute(
                 _send_mouse(MOUSEEVENTF_WHEEL, data=ctypes.c_uint32(dy).value)
                 details.append(f"scroll:{dy}")
             else:
-                raise ValueError("未知桌面操作")
+                raise ValueError("неизвестная desktop-операция")
                 time.sleep(0.06)
 
     finally:
@@ -1429,7 +1429,7 @@ class MinimalStopButton(QtWidgets.QPushButton):
         super().__init__(parent)
         self.setFixedSize(22, 22)
         self.setCursor(QtCore.Qt.PointingHandCursor)
-        self.setToolTip("停止 / 空闲时休眠回托盘 (Esc · 右键菜单)")
+        self.setToolTip("остановить / в трей при бездействии (Esc · правый клик — меню)")
         self._hover = False
 
     def enterEvent(self, ev):
@@ -1542,8 +1542,8 @@ class QwenDiveWorker(QtCore.QObject):
         return self.session_active.is_set()
 
     def _on_subtask_done(self, task_id: str, title: str, ok: bool, summary: str) -> None:
-        tag = "完成" if ok else "异常"
-        self.sig_log.emit(f"[后台任务{tag} · {title}] {summary}")
+        tag = "OK" if ok else "ОШИБКА"
+        self.sig_log.emit(f"[фоновая задача {tag} · {title}] {summary}")
         self.memory.record(fg_window="BackgroundSubtask", user_text=title, ai_reply=summary[:200], actions_summary=f"subtask:{task_id}", mode="plan")
         first_line = summary.splitlines()[1] if len(summary.splitlines()) > 1 else summary
         spoken = f"后台任务{title}已{tag}。" if ok else f"后台任务{title}出现异常。"
@@ -2369,7 +2369,7 @@ class QwenDiveConsole(QtWidgets.QWidget):
         top.addWidget(self.badge)
         lay.addLayout(top)
 
-        self.sub_info = QtWidgets.QLabel("端侧引擎：SenseVoice-int8 · CAM++ 声纹锁 · UIA 控件树 · 本地 SQLite 记忆")
+        self.sub_info = QtWidgets.QLabel("Локальный движок: SenseVoice-int8 · голосовой замок CAM++ · дерево UIA · локальная память SQLite")
         self.sub_info.setStyleSheet("font: 11px 'Microsoft YaHei UI'; color: #64748B;")
         lay.addWidget(self.sub_info)
 
@@ -2385,7 +2385,7 @@ class QwenDiveConsole(QtWidgets.QWidget):
         self.btn_vp = QtWidgets.QPushButton("🔇 语音回复:关(默认)")
         self.btn_vp.clicked.connect(on_enroll_vp)
 
-        btn_draw = QtWidgets.QPushButton("✏️ 屏幕画笔 (Alt+D)")
+        btn_draw = QtWidgets.QPushButton("✏️ Экранная кисть (Alt+D)")
         btn_draw.clicked.connect(on_toggle_draw)
 
         btn_center = QtWidgets.QPushButton("🎯 居中")
@@ -2540,7 +2540,7 @@ class QwenDiveHeadUnit(QtWidgets.QWidget):
         )
         self._tray_wake_act = tmenu.addAction("🎙️ 唤醒 QwenDive (开启语音与画面)")
         self._tray_wake_act.triggered.connect(self.toggle_session)
-        tmenu.addAction("✏️ 屏幕画笔圈选 (Alt+D)").triggered.connect(self.toggle_draw_mode)
+        tmenu.addAction("✏️ Обводка кистью (Alt+D)").triggered.connect(self.toggle_draw_mode)
         tmenu.addAction("🎯 悬浮球回顶部居中").triggered.connect(self.recenter_top)
         tmenu.addAction("📊 打开后台控制台").triggered.connect(self._show_console)
         tmenu.addAction("本机反馈记录…").triggered.connect(self._show_feedback)
@@ -2622,7 +2622,7 @@ class QwenDiveHeadUnit(QtWidgets.QWidget):
             self.tray.setToolTip("QwenDive (千跃) · 语音操控中 (左键点击休眠关麦)")
             self._tray_wake_act.setText("💤 休眠回托盘 (关闭麦克风与录屏)")
             self.console.set_active_ui(True)
-            self.console.append_log("已唤醒 QwenDive：端侧 SenseVoice + 2-GPU Qwen4 大脑就绪。")
+            self.console.append_log("QwenDive пробуждён: локальный SenseVoice + мозг Qwen4 готов.")
         else:
             self.overlay.set_draw_mode(False)
             self.worker.set_active(False)
@@ -2760,7 +2760,7 @@ class QwenDiveHeadUnit(QtWidgets.QWidget):
             "QMenu::item:selected { background: #1E293B; }"
         )
         act_sleep = menu.addAction("💤 休眠回托盘 (关闭麦克风与录屏)")
-        act_draw = menu.addAction("✏️ 屏幕红笔圈选 (Alt+D)")
+        act_draw = menu.addAction("✏️ Обводка красной ручкой (Alt+D)")
         act_center = menu.addAction("🎯 回到顶部居中")
         act_console = menu.addAction("📊 打开后台控制台")
         act_feedback = menu.addAction("本机反馈记录…")
@@ -2939,8 +2939,8 @@ def main() -> None:
         overlay.hide()
         head.hide()
         head.tray.showMessage(
-            "QwenDive (千跃) 已在右下角待机",
-            "默认已关麦关屏（0隐私占用）。左键单击右下角云朵图标唤醒，Alt+D 可屏幕红笔圈选。",
+            "QwenDive ждёт в трее (правый нижний угол)",
+            "По умолчанию микрофон и экран выключены (0 приватности). Разбудите кликом по облачку в трее; Alt+D - обводка красной ручкой на экране.",
             QtWidgets.QSystemTrayIcon.Information,
             3500,
         )
