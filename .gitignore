@@ -39,3 +39,9 @@ logs/
 Thumbs.db
 .vscode/
 .idea/
+extract2.py
+extract_ui_strings.py
+ui_strings.json
+gateway.log
+gateway-err.log
+client.log
