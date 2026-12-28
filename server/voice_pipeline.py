@@ -136,44 +136,50 @@ def fast_addressee_screen(
     """
     raw = text.strip()
     cleaned = re.sub(r"[\s，。！？、,.!?;；：:~…\"'‘’“”()（）]+", "", raw).lower()
+    try:
+        from client.i18n import tr
+    except Exception:
+        def tr(s: str) -> str:  # type: ignore[misc]
+            return s
+
     if not cleaned:
-        return "ignore", "空语音"
+        return "ignore", tr("空语音")
 
     if pending_approval:
-        return "pass", "安全确认回复"
+        return "pass", tr("安全确认回复")
     if is_acting and has_early_preempt(raw) and len(cleaned) <= 6:
-        return "pass", "执行中急停指令"
+        return "pass", tr("执行中急停指令")
     if listen_mode == "always":
-        return "pass", "自由全听模式"
+        return "pass", tr("自由全听模式")
 
     woke = has_wake_word(raw)
     if woke:
-        return "pass", "唤醒词直呼"
+        return "pass", tr("唤醒词直呼")
 
     if listen_mode == "wake":
         if in_followup:
             if cleaned in PURE_FILLER_EXACT:
-                return "ignore", "语气词"
-            return "pass", "唤醒后连续对话"
-        return "ignore", "未含唤醒词"
+                return "ignore", tr("语气词")
+            return "pass", tr("唤醒后连续对话")
+        return "ignore", tr("未含唤醒词")
 
     # Smart mode Layer-2 fast-rejects:
     if cleaned in PURE_FILLER_EXACT:
-        return "ignore", "语气词/附和"
+        return "ignore", tr("语气词/附和")
     if rms_peak is not None and rms_peak < 0.020 and not in_followup:
-        return "ignore", f"远处低音量旁白(rms={rms_peak:.3f})"
+        return "ignore", tr("远处低音量旁白(rms={rms:.3f})").format(rms=rms_peak)
     if any(p in cleaned for p in BYSTANDER_PATTERNS):
-        return "ignore", "日常他人对话"
+        return "ignore", tr("日常他人对话")
 
     # Smart mode fast-PASS (prevents frustrating false ignores on real commands, complaints, & homophone fixes!):
     if not in_call:
         if any(h in cleaned for h in DIRECT_INTENT_HINTS) or any(h in cleaned for h in DIRECT_INTENT_HINTS_RU):
-            return "pass", "明确指令/纠错"
+            return "pass", tr("明确指令/纠错")
         # Active 15-second follow-up by confirmed owner (e.g. spelling out "盒子的盒、桥梁的桥" right after a search!)
         if in_followup and voiceprint_zone in ("owner", "learning", "uncalibrated", "disabled", "short"):
-            return "pass", "连续对话追问/纠错"
+            return "pass", tr("连续对话追问/纠错")
 
-    return "llm_judge", "多模态上下文判定"
+    return "llm_judge", tr("多模态上下文判定")
 
 
 def has_early_preempt(text: str) -> bool:
